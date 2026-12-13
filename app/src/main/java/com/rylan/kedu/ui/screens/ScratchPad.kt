@@ -1,5 +1,6 @@
 package com.rylan.kedu.ui.screens
 
+import com.rylan.kedu.domain.nearStroke
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*

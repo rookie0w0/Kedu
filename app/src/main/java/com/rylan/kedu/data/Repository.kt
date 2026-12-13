@@ -1,6 +1,8 @@
 package com.rylan.kedu.data
 
 import android.content.Context
+import androidx.room.withTransaction
+import com.rylan.kedu.domain.TextEdit
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 
@@ -85,7 +87,25 @@ class KeduRepository(private val db: KeduDatabase) {
         )
     }
 
-    suspend fun updateBlock(block: Block) = blockDao.update(block)
+    suspend fun updateBlock(block: Block) = db.withTransaction {
+        if (block.type != BlockType.IMAGE && block.type != BlockType.DIVIDER) {
+            val ranges = clozeDao.getByBlock(block.id)
+            if (ranges.isNotEmpty()) {
+                val old = blockDao.getByCard(block.cardId).first { it.id == block.id }
+                val edit = TextEdit(old.content, block.content)
+                val moved = ranges.mapNotNull { c ->
+                    edit.relocate(c.startIndex, c.endIndex)?.let { (a, b) ->
+                        c.copy(startIndex = a, endIndex = b)
+                    }
+                }
+                if (moved != ranges) {
+                    clozeDao.deleteByBlock(block.id)
+                    clozeDao.insertAll(moved)
+                }
+            }
+        }
+        blockDao.update(block)
+    }
 
     suspend fun deleteBlock(id: Long) = blockDao.delete(id)
 

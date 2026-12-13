@@ -57,9 +57,3 @@ internal fun Offset.normal(size: IntSize) =
 
 internal fun Offset.pixel(size: IntSize) = Offset(x * size.width, y * size.height)
 
-internal fun nearStroke(x: Float, y: Float, ax: Float, ay: Float, bx: Float, by: Float, radius: Float): Boolean {
-    val dx = bx - ax
-    val dy = by - ay
-    val t = (((x - ax) * dx + (y - ay) * dy) / max(.0001f, dx * dx + dy * dy)).coerceIn(0f, 1f)
-    return hypot(x - ax - dx * t, y - ay - dy * t) <= radius
-}
