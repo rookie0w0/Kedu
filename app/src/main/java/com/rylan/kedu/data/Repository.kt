@@ -18,7 +18,7 @@ data class CardDetail(
 }
 
 /** 统一的数据入口 */
-class KeduRepository(private val db: KeduDatabase) {
+class KeduRepository(private val db: KeduDatabase, private val filesDir: java.io.File) {
 
     private val cardDao = db.cardDao()
     private val blockDao = db.blockDao()
@@ -71,7 +71,21 @@ class KeduRepository(private val db: KeduDatabase) {
 
     suspend fun restoreCard(id: Long) = cardDao.restore(id)
 
-    suspend fun hardDeleteCard(id: Long) = cardDao.hardDelete(id)
+    suspend fun hardDeleteCard(id: Long) {
+        val old = blockDao.getByCard(id).filter { it.type == BlockType.IMAGE }
+        cardDao.hardDelete(id)
+        if (old.isNotEmpty()) releasePictures(old.map { it.content })
+    }
+
+    private suspend fun releasePictures(old: List<String>) {
+        val retained = blockDao.pictures().map { it.substringBefore('\n') }.toSet()
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            old.map { it.substringBefore('\n') }.filterNot(retained::contains).forEach { name ->
+                if (runCatching { java.util.UUID.fromString(name).toString() }.getOrNull() == name)
+                    java.io.File(filesDir, "pictures/$name").delete()
+            }
+        }
+    }
 
     suspend fun setFavorite(id: Long, fav: Boolean) = cardDao.setFavorite(id, fav)
 
@@ -88,7 +102,18 @@ class KeduRepository(private val db: KeduDatabase) {
         )
     }
 
-    suspend fun updateBlock(block: Block) = db.withTransaction {
+    suspend fun updateBlock(block: Block) {
+        if (block.type == BlockType.IMAGE) {
+            val old = blockDao.find(block.id)?.content
+            blockDao.update(block)
+            if (old != null && old.substringBefore('\n') != block.content.substringBefore('\n'))
+                releasePictures(listOf(old))
+            return
+        }
+        updateTextBlock(block)
+    }
+
+    private suspend fun updateTextBlock(block: Block) = db.withTransaction {
         if (block.type != BlockType.IMAGE && block.type != BlockType.DIVIDER) {
             val ranges = clozeDao.getByBlock(block.id)
             if (ranges.isNotEmpty()) {
@@ -108,7 +133,11 @@ class KeduRepository(private val db: KeduDatabase) {
         blockDao.update(block)
     }
 
-    suspend fun deleteBlock(id: Long) = blockDao.delete(id)
+    suspend fun deleteBlock(id: Long) {
+        val old = blockDao.find(id)
+        blockDao.delete(id)
+        if (old?.type == BlockType.IMAGE) releasePictures(listOf(old.content))
+    }
 
     suspend fun moveBlock(cardId: Long, blockId: Long, up: Boolean) {
         val list = blockDao.getByCard(cardId).toMutableList()
@@ -248,6 +277,6 @@ object Graph {
 
     fun repository(context: Context): KeduRepository =
         repo ?: synchronized(this) {
-            repo ?: KeduRepository(KeduDatabase.get(context)).also { repo = it }
+            repo ?: KeduRepository(KeduDatabase.get(context), context.filesDir).also { repo = it }
         }
 }

@@ -270,7 +270,7 @@ fun MineScreen(
                     SettingRow(
                         icon = Icons.Outlined.FileUpload,
                         title = "导出备份",
-                        subtitle = "把所有卡片存成一个文件",
+                        subtitle = "含图片，卸载后仍保留在你选的位置",
                         onClick = { exportLauncher.launch(BackupManager.suggestFileName()) },
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)

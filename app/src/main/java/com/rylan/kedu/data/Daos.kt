@@ -97,6 +97,12 @@ interface CardDao {
 
 @Dao
 interface BlockDao {
+    @Query("SELECT content FROM blocks WHERE type = 'IMAGE'")
+    suspend fun pictures(): List<String>
+
+    @Query("SELECT * FROM blocks WHERE id = :id")
+    suspend fun find(id: Long): Block?
+
 
     @Query("SELECT * FROM blocks WHERE cardId = :cardId ORDER BY orderIndex ASC")
     fun observeByCard(cardId: Long): Flow<List<Block>>
