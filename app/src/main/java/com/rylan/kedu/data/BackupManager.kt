@@ -2,6 +2,9 @@ package com.rylan.kedu.data
 
 import android.content.Context
 import android.net.Uri
+import android.util.Base64
+import java.io.File
+import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -11,7 +14,7 @@ import org.json.JSONObject
  * 备份与恢复。
  *
  * 备份文件是一个 JSON，包含全部标签、计划、卡片、内容块、挖空。
- * 图片等二进制资源暂不打包（当前版本图片块只存路径）。
+ * 图片随卡片导出，恢复时生成新文件名并保留胶带坐标。
  */
 object BackupManager {
 
@@ -70,6 +73,11 @@ object BackupManager {
                                         put(JSONObject().apply {
                                             put("type", b.type.name)
                                             put("content", b.content)
+                                            if (b.type == BlockType.IMAGE && b.content.isNotEmpty()) {
+                                                val name = UUID.fromString(b.content.substringBefore('\n')).toString()
+                                                val file = File(context.filesDir, "pictures/$name")
+                                                put("picture", Base64.encodeToString(file.readBytes(), Base64.NO_WRAP))
+                                            }
                                             put("orderIndex", b.orderIndex)
                                             put("clozes", JSONArray().apply {
                                                 clozes.filter { it.blockId == b.id }.forEach { cl ->
@@ -173,11 +181,18 @@ object BackupManager {
                         val type = runCatching {
                             BlockType.valueOf(bo.optString("type", "TEXT"))
                         }.getOrDefault(BlockType.TEXT)
+                        var content = bo.optString("content", "")
+                        if (type == BlockType.IMAGE && bo.has("picture")) {
+                            val dir = File(context.filesDir, "pictures").apply { mkdirs() }
+                            val file = File(dir, UUID.randomUUID().toString())
+                            file.writeBytes(Base64.decode(bo.getString("picture"), Base64.DEFAULT))
+                            content = file.name + "\n" + content.substringAfter('\n', "[]")
+                        }
                         val blockId = db.blockDao().insert(
                             Block(
                                 cardId = cardId,
                                 type = type,
-                                content = bo.optString("content", ""),
+                                content = content,
                                 orderIndex = bo.optInt("orderIndex", j),
                             ),
                         )
