@@ -116,7 +116,7 @@ fun MineScreen(
 
     // 导出：让用户选保存位置
     val exportLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/json"),
+        ActivityResultContracts.CreateDocument("application/zip"),
     ) { uri ->
         if (uri != null) {
             scope.launch {
@@ -271,7 +271,7 @@ fun MineScreen(
                     SettingRow(
                         icon = Icons.Outlined.FileUpload,
                         title = "导出备份",
-                        subtitle = "含图片，卸载后仍保留在你选的位置",
+                        subtitle = "含图片、扫描件和附件 · 卸载后保留在所选位置",
                         onClick = { exportLauncher.launch(BackupManager.suggestFileName()) },
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
@@ -279,7 +279,7 @@ fun MineScreen(
                         icon = Icons.Outlined.FileDownload,
                         title = "从备份恢复",
                         subtitle = "会覆盖当前全部数据",
-                        onClick = { importLauncher.launch(arrayOf("application/json", "*/*")) },
+                        onClick = { importLauncher.launch(arrayOf("application/zip", "application/json", "*/*")) },
                     )
                 }
             }

@@ -6,6 +6,7 @@ import android.net.Uri
 import android.util.Base64
 import java.io.File
 import java.util.UUID
+import java.util.zip.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -14,16 +15,17 @@ import org.json.JSONObject
 /**
  * 备份与恢复。
  *
- * 备份文件是一个 JSON，包含全部标签、计划、卡片、内容块、挖空。
+ * ZIP 中的 JSON 保存结构数据，媒体文件逐个读写，兼容旧版纯 JSON。
  * 图片随卡片导出，恢复时生成新文件名并保留胶带坐标。
  */
 object BackupManager {
 
-    private const val VERSION = 3
+    private const val VERSION = 4
 
     suspend fun export(context: Context, uri: Uri, repo: KeduRepository): Result<Int> =
         withContext(Dispatchers.IO) {
             runCatching {
+                val media = linkedMapOf<String, File>()
                 val cards = repo.allCardsOnce()
                 val tags = repo.allTagsOnce()
                 val plans = repo.allPlansOnce()
@@ -85,10 +87,12 @@ object BackupManager {
                                             put("type", b.type.name)
                                             put("content", b.content)
                                             put("formatting", b.formatting)
-                                            if (b.type == BlockType.IMAGE && b.content.isNotEmpty()) {
+                                            if (b.type.hasFile && b.content.isNotEmpty()) {
                                                 val name = UUID.fromString(b.content.substringBefore('\n')).toString()
                                                 val file = File(context.filesDir, "pictures/$name")
-                                                put("picture", Base64.encodeToString(file.readBytes(), Base64.NO_WRAP))
+                                                require(file.isFile) { "附件丢失，无法生成完整备份" }
+                                                media[name] = file
+                                                put("media", name)
                                             }
                                             put("orderIndex", b.orderIndex)
                                             put("clozes", JSONArray().apply {
@@ -108,7 +112,16 @@ object BackupManager {
                 }
 
                 context.contentResolver.openOutputStream(uri)?.use { out ->
-                    out.write(root.toString(2).toByteArray(Charsets.UTF_8))
+                    ZipOutputStream(out.buffered()).use { zip ->
+                        zip.putNextEntry(ZipEntry("cards.json"))
+                        zip.write(root.toString().toByteArray())
+                        zip.closeEntry()
+                        media.forEach { (name,file) ->
+                            zip.putNextEntry(ZipEntry("media/$name"))
+                            file.inputStream().use { it.copyTo(zip) }
+                            zip.closeEntry()
+                        }
+                    }
                 } ?: error("无法打开输出文件")
 
                 cards.size
@@ -119,18 +132,14 @@ object BackupManager {
     suspend fun import(context: Context, uri: Uri, db: KeduDatabase): Result<Int> =
         withContext(Dispatchers.IO) {
             runCatching {
-                val text = context.contentResolver.openInputStream(uri)?.use { input ->
-                    input.readBytes().toString(Charsets.UTF_8)
-                } ?: error("无法读取文件")
-
-                val root = JSONObject(text)
-
-                require(root.optInt("version") in 1..VERSION && root.has("cards") && root.has("plans") && root.has("tags")) {
-                    "无法识别备份，请检查文件和版本"
-                }
                 val old = db.blockDao().pictures()
                 val added = mutableListOf<File>()
                 val restored = try {
+                    val media = mutableMapOf<String, File>()
+                    val root = readArchive(context, uri, media, added)
+                    require(root.optInt("version") in 1..VERSION && root.has("cards") && root.has("plans") && root.has("tags")) {
+                        "无法识别备份，请检查文件和版本"
+                    }
                     db.withTransaction {
                         db.reviewLogDao().clearAll()
                         db.cardDao().clearAll()
@@ -211,7 +220,10 @@ object BackupManager {
                                     BlockType.valueOf(bo.optString("type", "TEXT"))
                                 }.getOrDefault(BlockType.TEXT)
                                 var content = bo.optString("content", "")
-                                if (type == BlockType.IMAGE && bo.has("picture")) {
+                                if (type.hasFile && bo.has("media")) {
+                                    val imported = requireNotNull(media[bo.getString("media")]) { "备份缺少附件" }
+                                    content = imported.name + content.removePrefix(content.substringBefore('\n'))
+                                } else if (type == BlockType.IMAGE && bo.has("picture")) {
                                     val dir = File(context.filesDir, "pictures").apply { mkdirs() }
                                     val file = File(dir, UUID.randomUUID().toString())
                                     added.add(file)
@@ -256,6 +268,7 @@ object BackupManager {
                     throw e
                 }
                 val retained = db.blockDao().pictures().map { it.substringBefore('\n') }.toSet()
+                added.filterNot { it.name in retained }.forEach { it.delete() }
                 old.map { it.substringBefore('\n') }.filterNot(retained::contains).forEach { name ->
                     if (runCatching { UUID.fromString(name).toString() }.getOrNull() == name)
                         File(context.filesDir, "pictures/$name").delete()
@@ -264,10 +277,37 @@ object BackupManager {
             }
         }
 
-    /** 生成备份文件名，如 kedu-backup-20261213-1945.json */
+    private fun readArchive(context: Context, uri: Uri, media: MutableMap<String, File>,
+                            added: MutableList<File>): JSONObject {
+        val source = requireNotNull(context.contentResolver.openInputStream(uri))
+        source.buffered().use { input ->
+            input.mark(4)
+            val packed = input.read() == 80 && input.read() == 75
+            input.reset()
+            if (!packed) return JSONObject(input.reader().readText())
+            ZipInputStream(input).use { zip ->
+                require(zip.nextEntry?.name == "cards.json") { "不是刻度备份" }
+                val root = JSONObject(zip.reader().readText())
+                val dir = File(context.filesDir, "pictures").apply { mkdirs() }
+                while (true) {
+                    val item = zip.nextEntry ?: break
+                    require(item.name.startsWith("media/"))
+                    val name = UUID.fromString(item.name.removePrefix("media/")).toString()
+                    require(name !in media)
+                    val target = File(dir, UUID.randomUUID().toString())
+                    added.add(target)
+                    target.outputStream().use { zip.copyTo(it) }
+                    media[name] = target
+                }
+                return root
+            }
+        }
+    }
+
+    /** 生成可与旧 JSON 区分的备份文件名。 */
     fun suggestFileName(): String {
         val now = java.util.Calendar.getInstance()
         val fmt = java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.US)
-        return "kedu-backup-${fmt.format(now.time)}.json"
+        return "kedu-backup-${fmt.format(now.time)}.zip"
     }
 }
