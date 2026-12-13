@@ -1,162 +1,189 @@
 package com.rylan.kedu.ui
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.foundation.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Label
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Label
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.ViewAgenda
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.VerticalDivider
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import androidx.navigation.NavGraph.Companion.findStartDestination
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.rememberNavController
-import com.rylan.kedu.ui.screens.AllCardsScreen
-import com.rylan.kedu.ui.screens.MineScreen
-import com.rylan.kedu.ui.screens.TagsScreen
-import com.rylan.kedu.ui.screens.TodayScreen
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import com.rylan.kedu.data.*
+import com.rylan.kedu.data.Card
+import com.rylan.kedu.domain.*
+import java.time.*
 
-enum class Dest(
-    val route: String,
-    val label: String,
-    val selectedIcon: ImageVector,
-    val unselectedIcon: ImageVector,
-) {
-    TODAY("today", "今日", Icons.Filled.CalendarMonth, Icons.Outlined.CalendarMonth),
-    ALL("all", "全部", Icons.Outlined.ViewAgenda, Icons.Outlined.ViewAgenda),
-    TAGS("tags", "标签", Icons.Filled.Label, Icons.Outlined.Label),
-    MINE("mine", "我的", Icons.Filled.Person, Icons.Outlined.Person),
+import com.rylan.kedu.ui.screens.*
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalContext
+
+@Composable
+fun Glass(modifier:Modifier=Modifier,content:@Composable RowScope.()->Unit) {
+    Surface(modifier,shape=CircleShape,color=MaterialTheme.colorScheme.surface.copy(alpha=.94f),
+        border=BorderStroke(1.dp,Color.White.copy(alpha=.56f)),shadowElevation=5.dp) {
+        Row(Modifier.padding(2.dp),verticalAlignment=Alignment.CenterVertically,
+            horizontalArrangement=Arrangement.SpaceEvenly,content=content)
+    }
 }
 
-/**
- * 根界面：手机用底部导航，平板用侧边导航。
- */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun KeduApp(
-    vm: KeduViewModel,
-    isWide: Boolean,
-    onOpenCard: (Long) -> Unit,
-    onCreateCard: (Long) -> Unit,
-    onOpenReview: () -> Unit,
-    onOpenTrash: () -> Unit,
-    onOpenPlans: () -> Unit,
-) {
-    val navController = rememberNavController()
-    val backStack by navController.currentBackStackEntryAsState()
-    val currentRoute = backStack?.destination?.route
-
-    if (isWide) {
-        Row(Modifier.fillMaxSize()) {
-            NavigationRail(
-                containerColor = MaterialTheme.colorScheme.surface,
-                modifier = Modifier.fillMaxHeight(),
-            ) {
-                Dest.entries.forEach { dest ->
-                    val selected = currentRoute == dest.route
-                    NavigationRailItem(
-                        selected = selected,
-                        onClick = { navController.navigateToTab(dest.route) },
-                        icon = {
-                            Icon(
-                                if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                contentDescription = dest.label,
-                            )
-                        },
-                        label = { Text(dest.label) },
-                    )
-                }
+fun KeduApp(vm:KeduViewModel,isWide:Boolean,onOpenCard:(Long)->Unit,onCreateCard:(Long)->Unit,
+            onOpenReview:(Set<Long>)->Unit,onOpenTrash:()->Unit,onOpenPlans:()->Unit) {
+    val cards by vm.allCards.collectAsState()
+    val due by vm.dueCards.collectAsState()
+    val tags by vm.tags.collectAsState()
+    val plans by vm.plans.collectAsState()
+    val tree=remember(tags){ TagTree(tags) }
+    val planMap=remember(plans){ plans.associateBy { it.id } }
+    val blocks by remember(vm){vm.repo.libraryBlocks()}.collectAsState(emptyList())
+    val blanks by remember(vm){vm.repo.libraryBlanks()}.collectAsState(emptyList())
+    val history by remember(vm){vm.repo.history()}.collectAsState(emptyList())
+    val byCard=remember(blocks){blocks.groupBy { it.cardId }}
+    val previews=remember(byCard,blanks){
+        val mask=blanks.groupBy { it.blockId }
+        byCard.mapValues { (_,list)-> list.sortedBy { it.orderIndex }.take(10)
+            .joinToString("\n"){ excerpt(it,mask[it.id].orEmpty()) }.take(350) }
+    }
+    var filter by rememberSaveable { mutableStateOf(Criteria()) }
+    val subset=remember(cards,filter,tree,planMap){cards.filter {filter.accepts(it,tree,planMap)}}
+    val ids=remember(subset){subset.map {it.id}.toSet()}
+    val logs=remember(history,ids){history.filter {it.cardId in ids}}
+    val today=due.filter {it.id in ids}
+    var tab by rememberSaveable { mutableStateOf("卡片") }
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var sheet by rememberSaveable { mutableStateOf("") }
+    val prefs=LocalContext.current.getSharedPreferences("library",0)
+    val flags=remember { mutableStateMapOf<String,Boolean>().apply {
+        listOf("周一起始","启用卡片预测","点卡片直接编辑","单列布局").forEach { put(it,prefs.getBoolean(it,false)) }
+    } }
+    val open=if(flags["点卡片直接编辑"]==true) onCreateCard else onOpenCard
+    val visible=remember(subset,searching,query,byCard,tree,tab,logs,today){
+        when {
+            searching -> subset.filter { c ->
+                val text=query.trim()
+                listOf(c.title,c.folder,tree.path(c.tagId)).any {it.contains(text,true)} ||
+                    byCard[c.id].orEmpty().any { !it.type.hasFile && it.content.contains(text,true) }
             }
-            VerticalDivider()
-            NavHost(
-                navController = navController,
-                startDestination = Dest.TODAY.route,
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                appGraph(vm, onOpenCard, onCreateCard, onOpenReview, onOpenTrash, onOpenPlans)
+            tab=="今日" -> today
+            tab=="最近浏览" -> {
+                val index=subset.associateBy {it.id}
+                logs.map {it.cardId}.distinct().mapNotNull(index::get)
             }
+            else -> subset
         }
-    } else {
-        Scaffold(
-            bottomBar = {
-                NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                    Dest.entries.forEach { dest ->
-                        val selected = currentRoute == dest.route
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = { navController.navigateToTab(dest.route) },
-                            icon = {
-                                Icon(
-                                    if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                    contentDescription = dest.label,
-                                )
-                            },
-                            label = { Text(dest.label) },
-                        )
+    }
+    fun back() { if(searching){ searching=false; query="" } else tab="卡片" }
+    BackHandler(searching || tab!="卡片"){back()}
+    val pages=listOf("卡片","今日","统计","日历","更多")
+    val icons=listOf(Icons.Outlined.Style,Icons.Outlined.WbSunny,Icons.Outlined.BarChart,Icons.Outlined.CalendarMonth,Icons.Outlined.UnfoldMore)
+    Box(Modifier.fillMaxSize().background(if(MaterialTheme.colorScheme.background.red>.6f) Color(0xffedeff2)
+        else MaterialTheme.colorScheme.background).safeDrawingPadding()) {
+        Column(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxWidth().padding(16.dp,12.dp),verticalAlignment=Alignment.CenterVertically) {
+                if(searching) {
+                    val focus=remember { FocusRequester() }
+                    OutlinedTextField(query,{query=it},Modifier.weight(1f).focusRequester(focus),singleLine=true,
+                        placeholder={Text("搜索卡片")},shape=CircleShape,leadingIcon={Icon(Icons.Outlined.Search,null)})
+                    LaunchedEffect(Unit){focus.requestFocus()}
+                    IconButton({back()}) { Icon(Icons.Outlined.Close,"关闭搜索") }
+                } else {
+                    if(tab !in pages) IconButton({back()}) { Icon(Icons.Outlined.ArrowBack,"回到卡片") }
+                    Text(tab,Modifier.weight(1f),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold,maxLines=1)
+                    if(tab in pages || tab=="最近浏览") Glass {
+                        IconButton({sheet="过滤"}) {Icon(Icons.Outlined.FilterList,"过滤条件")}
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Glass {
+                        IconButton({searching=true}) { Icon(Icons.Outlined.Search,"搜索") }
+                        IconButton({sheet="更多"}) { Icon(Icons.Outlined.MoreHoriz,"更多选项") }
                     }
                 }
-            },
-        ) { padding ->
-            NavHost(
-                navController = navController,
-                startDestination = Dest.TODAY.route,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding),
-            ) {
-                appGraph(vm, onOpenCard, onCreateCard, onOpenReview, onOpenTrash, onOpenPlans)
+            }
+            if((searching || filter.count>0) && (searching || tab in pages || tab=="最近浏览")) Row(Modifier.padding(horizontal=16.dp)) {
+                AssistChip({sheet="过滤"},{Text(if(filter.count==0) "＋ 过滤卡片" else "筛选 · ${filter.count} 项")})
+                if(filter.count>0) TextButton({filter=Criteria()}) { Text("清除") }
+            }
+            when {
+                !searching && tab=="设置" -> MineScreen(vm,onOpenTrash,onOpenPlans)
+                !searching && tab=="标签" -> TagsScreen(vm,open)
+                !searching && tab=="统计" -> Insights(subset,logs)
+                !searching && tab=="日历" -> Month(subset,logs,planMap,flags["周一起始"]==true,flags["启用卡片预测"]==true,open)
+                visible.isEmpty() -> Column(Modifier.fillMaxSize().padding(bottom=80.dp),Arrangement.Center,Alignment.CenterHorizontally) {
+                    Icon(Icons.Outlined.Inbox,null,Modifier.size(58.dp),tint=Color.Gray)
+                    Text(when {
+                        searching || filter.count>0 -> "没有符合条件的卡片"
+                        tab=="今日" -> "没有待复习卡片"
+                        tab=="最近浏览" -> "暂无浏览记录"
+                        else -> "还没有卡片"
+                    },fontWeight=FontWeight.Bold)
+                    if(tab=="今日" && !searching) Text("设置计划后，到期卡片会在这里出现",style=MaterialTheme.typography.bodySmall)
+                    if(!searching && tab=="卡片" && filter.count==0) TextButton({sheet="新建"}) {Text("创建第一张卡片")}
+                }
+                else -> {
+                    if(!searching && tab=="今日") Button({onOpenReview(today.map {it.id}.toSet())},Modifier.padding(horizontal=16.dp).fillMaxWidth()) {
+                        Text("开始复习 · ${today.size} 张")
+                    }
+                    key(tab,searching) { Board(visible,previews,tree,planMap,!searching && tab=="卡片" && flags["单列布局"]!=true,isWide,open) }
+                }
+            }
+        }
+        if(!searching && tab in pages) Row(Modifier.align(Alignment.BottomCenter).widthIn(max=480.dp).fillMaxWidth().padding(16.dp),
+            verticalAlignment=Alignment.CenterVertically) {
+            Glass(Modifier.weight(1f)) {
+                pages.forEachIndexed { i,name ->
+                    IconButton({if(i==4) sheet="更多" else tab=name},Modifier.weight(1f).height(52.dp)
+                        .background(if(tab==name) MaterialTheme.colorScheme.primary.copy(.11f) else Color.Transparent,CircleShape)) {
+                        Icon(icons[i],name,tint=if(tab==name) MaterialTheme.colorScheme.primary else LocalContentColor.current)
+                    }
+                }
+            }
+            Spacer(Modifier.width(10.dp))
+            FloatingActionButton({sheet="新建"},shape=CircleShape,containerColor=Color(0xff49b59f),contentColor=Color.White) {
+                Icon(Icons.Outlined.Add,"新建卡片",Modifier.size(32.dp))
             }
         }
     }
-}
-
-private fun androidx.navigation.NavHostController.navigateToTab(route: String) {
-    navigate(route) {
-        popUpTo(graph.findStartDestination().id) { saveState = true }
-        launchSingleTop = true
-        restoreState = true
-    }
-}
-
-private fun androidx.navigation.NavGraphBuilder.appGraph(
-    vm: KeduViewModel,
-    onOpenCard: (Long) -> Unit,
-    onCreateCard: (Long) -> Unit,
-    onOpenReview: () -> Unit,
-    onOpenTrash: () -> Unit,
-    onOpenPlans: () -> Unit,
-) {
-    composable(Dest.TODAY.route) {
-        TodayScreen(vm = vm, onCreateCard = onCreateCard, onOpenCard = onOpenCard, onStartReview = onOpenReview)
-    }
-    composable(Dest.ALL.route) {
-        AllCardsScreen(vm, onOpenCard, onCreateCard)
-    }
-    composable(Dest.TAGS.route) {
-        TagsScreen(vm = vm, onOpenCard = onOpenCard)
-    }
-    composable(Dest.MINE.route) {
-        MineScreen(vm = vm, onOpenTrash = onOpenTrash, onOpenPlans = onOpenPlans)
+    when(sheet) {
+        "新建" -> NewCardDialog(tags,plans,{sheet=""}) { title,tag,plan ->
+            sheet=""; vm.createCard(title,tag,plan,onCreateCard)
+        }
+        "过滤" -> ModalBottomSheet({sheet=""},sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)) {
+            Filters(filter,cards,tree){ filter=it; sheet="" }
+        }
+        "更多" -> ModalBottomSheet({sheet=""},sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal=20.dp).navigationBarsPadding()) {
+                flags.keys.sorted().forEach { name ->
+                    val checked=flags[name]==true
+                    Row(Modifier.fillMaxWidth().clickable {
+                        flags[name]=!checked; prefs.edit().putBoolean(name,!checked).apply()
+                    }.padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically) {
+                        Text(name,Modifier.weight(1f)); Switch(checked,null)
+                    }
+                }
+                HorizontalDivider()
+                listOf("计划","标签","废纸篓","最近浏览","随机抽卡","设置与备份导入").forEach { name ->
+                    DropdownMenuItem({Text(name)},enabled=name!="随机抽卡" || visible.isNotEmpty(),onClick={
+                        sheet=""
+                        when(name) {
+                            "计划" -> onOpenPlans()
+                            "废纸篓" -> onOpenTrash()
+                            "随机抽卡" -> visible.randomOrNull()?.let { onOpenCard(it.id) }
+                            else -> tab=if(name.startsWith("设置")) "设置" else name
+                        }
+                    })
+                }
+            }
+        }
     }
 }

@@ -58,6 +58,7 @@ import com.rylan.kedu.ui.components.formatInterval
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReviewScreen(
+    ids: Set<Long>,
     vm: KeduViewModel,
     onExit: () -> Unit,
 ) {
@@ -77,7 +78,7 @@ fun ReviewScreen(
     var snapshotTaken by remember { mutableStateOf(false) }
     LaunchedEffect(dueFlow) {
         if (!snapshotTaken && dueFlow.isNotEmpty()) {
-            queue = dueFlow
+            queue = dueFlow.filter { it.id in ids }
             snapshotTaken = true
         }
     }

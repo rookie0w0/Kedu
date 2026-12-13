@@ -19,7 +19,6 @@ class CardNavigationTest {
         runBlocking(Dispatchers.IO) {
             vm.repo.createCard("列表交互测试", null, null)
         }
-        ui.onNodeWithText("全部").performClick()
         fun awaitCard() = ui.waitUntil(5000) {
             ui.onAllNodesWithContentDescription("关闭卡片").fetchSemanticsNodes().isNotEmpty()
         }

@@ -51,7 +51,7 @@ class MainActivity : ComponentActivity() {
 private sealed interface Overlay {
     data object Home : Overlay
     data class Editor(val cardId: Long) : Overlay
-    data object Review : Overlay
+    data class Review(val ids: Set<Long>) : Overlay
     data object Trash : Overlay
     data object Plans : Overlay
 }
@@ -70,7 +70,7 @@ private fun Root() {
         mutableStateOf<Overlay>(Overlay.Home)
     }
 
-    // 宽度 >= 600dp 视为平板，用侧边导航
+    // 宽度 >= 600dp 视为平板，使用自适应网格
     val configuration = LocalConfiguration.current
     val isWide = configuration.screenWidthDp >= 600
 
@@ -81,7 +81,7 @@ private fun Root() {
             isWide = isWide,
             onOpenCard = { preview = it },
             onCreateCard = { overlay = Overlay.Editor(it) },
-            onOpenReview = { overlay = Overlay.Review },
+            onOpenReview = { overlay = Overlay.Review(it) },
             onOpenTrash = { overlay = Overlay.Trash },
             onOpenPlans = { overlay = Overlay.Plans },
         )
@@ -100,7 +100,7 @@ private fun Root() {
         }
 
         is Overlay.Review -> {
-            ReviewScreen(vm = vm, onExit = { overlay = Overlay.Home })
+            ReviewScreen(vm = vm, ids = o.ids, onExit = { overlay = Overlay.Home })
         }
 
         is Overlay.Trash -> {
