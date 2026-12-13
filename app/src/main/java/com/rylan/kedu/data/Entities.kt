@@ -123,3 +123,25 @@ data class Cloze(
     /** 结束字符位置（不含） */
     val endIndex: Int,
 )
+
+/**
+ * 复习流水账：每点评一次就写一条。
+ *
+ * 卡片上只存「最后一次复习时间」，无法算出连续复习天数
+ * （比如昨天复习了但今天没复习，单看 lastReviewedAt 区分不出中间断没断）。
+ * 所以单独记一行日志。dayKey 存当天的 yyyyMMdd 整数，方便按天去重与比较。
+ */
+@Entity(
+    tableName = "review_logs",
+    indices = [Index("dayKey"), Index("cardId")],
+)
+data class ReviewLog(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val cardId: Long,
+    /** 评分：AGAIN / HARD / GOOD / EASY */
+    val rating: String,
+    /** 当天日期，形如 20261213 */
+    val dayKey: Int,
+    val reviewedAt: Long = System.currentTimeMillis(),
+)
+

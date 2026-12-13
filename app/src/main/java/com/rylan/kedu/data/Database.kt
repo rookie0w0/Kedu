@@ -6,6 +6,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 class Converters {
@@ -18,8 +19,8 @@ class Converters {
 }
 
 @Database(
-    entities = [Card::class, Block::class, Cloze::class, Tag::class, Plan::class],
-    version = 1,
+    entities = [Card::class, Block::class, Cloze::class, Tag::class, Plan::class, ReviewLog::class],
+    version = 2,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -30,10 +31,35 @@ abstract class KeduDatabase : RoomDatabase() {
     abstract fun clozeDao(): ClozeDao
     abstract fun tagDao(): TagDao
     abstract fun planDao(): PlanDao
+    abstract fun reviewLogDao(): ReviewLogDao
 
     companion object {
         @Volatile
         private var INSTANCE: KeduDatabase? = null
+
+        /**
+         * v1 -> v2：新增 review_logs 表。
+         *
+         * 必须用迁移而不是 fallbackToDestructiveMigration，
+         * 否则用户升级 App 时卡片会全部丢失。
+         */
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `review_logs` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `cardId` INTEGER NOT NULL,
+                        `rating` TEXT NOT NULL,
+                        `dayKey` INTEGER NOT NULL,
+                        `reviewedAt` INTEGER NOT NULL
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_review_logs_dayKey` ON `review_logs` (`dayKey`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_review_logs_cardId` ON `review_logs` (`cardId`)")
+            }
+        }
 
         fun get(context: Context): KeduDatabase =
             INSTANCE ?: synchronized(this) {
@@ -42,6 +68,7 @@ abstract class KeduDatabase : RoomDatabase() {
                     KeduDatabase::class.java,
                     "kedu.db",
                 )
+                    .addMigrations(MIGRATION_1_2)
                     .addCallback(SeedCallback)
                     .build()
                     .also { INSTANCE = it }

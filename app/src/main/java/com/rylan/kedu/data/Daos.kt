@@ -220,3 +220,30 @@ interface PlanDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(plans: List<Plan>)
 }
+
+@Dao
+interface ReviewLogDao {
+
+    @Insert
+    suspend fun insert(log: ReviewLog)
+
+    /** 所有有复习记录的日期（去重后按天），用于算连续天数 */
+    @Query("SELECT DISTINCT dayKey FROM review_logs ORDER BY dayKey DESC")
+    fun observeDayKeys(): Flow<List<Int>>
+
+    @Query("SELECT DISTINCT dayKey FROM review_logs ORDER BY dayKey DESC")
+    suspend fun allDayKeysOnce(): List<Int>
+
+    /** 今日已复习的卡片数（按卡片去重，同一张卡评两次只算一张） */
+    @Query("SELECT COUNT(DISTINCT cardId) FROM review_logs WHERE dayKey = :dayKey")
+    fun observeTodayReviewed(dayKey: Int): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM review_logs")
+    fun observeTotalReviews(): Flow<Int>
+
+    @Query("SELECT * FROM review_logs ORDER BY reviewedAt ASC")
+    suspend fun getAllOnce(): List<ReviewLog>
+
+    @Query("DELETE FROM review_logs")
+    suspend fun clearAll()
+}

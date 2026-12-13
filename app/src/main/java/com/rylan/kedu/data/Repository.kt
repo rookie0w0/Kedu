@@ -25,6 +25,7 @@ class KeduRepository(private val db: KeduDatabase) {
     private val clozeDao = db.clozeDao()
     private val tagDao = db.tagDao()
     private val planDao = db.planDao()
+    private val reviewLogDao = db.reviewLogDao()
 
     // ---------- 卡片 ----------
 
@@ -183,6 +184,46 @@ class KeduRepository(private val db: KeduDatabase) {
 
     suspend fun applyReview(cardId: Long, stage: Int, next: Long?) {
         cardDao.applyReview(cardId, stage, next, System.currentTimeMillis())
+    }
+
+    /** 记一次复习流水，供连续天数统计使用 */
+    suspend fun logReview(cardId: Long, rating: String, now: Long = System.currentTimeMillis()) {
+        reviewLogDao.insert(
+            ReviewLog(
+                cardId = cardId,
+                rating = rating,
+                dayKey = com.rylan.kedu.domain.Streak.dayKeyOf(now),
+                reviewedAt = now,
+            ),
+        )
+    }
+
+    // ---------- 统计 ----------
+
+    fun observeReviewDayKeys(): Flow<List<Int>> = reviewLogDao.observeDayKeys()
+
+    fun observeTodayReviewed(dayKey: Int): Flow<Int> = reviewLogDao.observeTodayReviewed(dayKey)
+
+    fun observeTotalReviews(): Flow<Int> = reviewLogDao.observeTotalReviews()
+
+    // ---------- 清空数据 ----------
+
+    /**
+     * 清空全部学习数据，但保留三个默认计划的骨架重建。
+     *
+     * 不用 clearAllTables()，因为那样连计划一起清掉，
+     * 清空后新建卡片会没有可选计划，用户得手动重建。
+     */
+    suspend fun clearAllData() {
+        db.clearAllTables()
+        val now = System.currentTimeMillis()
+        planDao.insertAll(
+            listOf(
+                Plan(name = "标准曲线", intervals = "1,2,4,7,15,30", isDefault = true, createdAt = now),
+                Plan(name = "密集记忆", intervals = "1,2,3,5,8,13,21", isDefault = false, createdAt = now),
+                Plan(name = "长期巩固", intervals = "2,7,15,30,60,120", isDefault = false, createdAt = now),
+            ),
+        )
     }
 
     // ---------- 备份 ----------
