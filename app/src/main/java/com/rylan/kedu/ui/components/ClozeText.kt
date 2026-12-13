@@ -74,10 +74,20 @@ fun ClozeFlowText(
     onToggle: (Cloze) -> Unit,
     modifier: Modifier = Modifier,
     monospace: Boolean = false,
+    formatting: String = "",
+    code: Boolean = false,
 ) {
     val primary = MaterialTheme.colorScheme.primary
-    val annotated = buildClozeAnnotatedString(content, clozes, revealedIds, revealAll,
+    val masked = buildClozeAnnotatedString(content, clozes, revealedIds, revealAll,
         primary.copy(alpha = 0.16f), primary)
+    val annotated = buildAnnotatedString {
+        append(masked.text)
+        decorate(masked.text, formatting, code, primary)
+        masked.spanStyles.forEach { addStyle(it.item, it.start, it.end) }
+        masked.getStringAnnotations("answer", 0, masked.length).forEach {
+            addStringAnnotation("answer", it.item, it.start, it.end)
+        }
+    }
     ClickableText(
         text = annotated,
         modifier = modifier,

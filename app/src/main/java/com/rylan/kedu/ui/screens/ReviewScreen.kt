@@ -214,7 +214,7 @@ fun ReviewScreen(
                                 revealAll = revealAll,
                                 revealedIds = revealedForBlock,
                                 onToggle = { c -> revealed[c.id] = revealed[c.id] != true },
-                                monospace = block.type == BlockType.CODE || block.type == BlockType.MATH,
+                                formatting = block.formatting, code = block.type == BlockType.CODE, monospace = block.type == BlockType.CODE || block.type == BlockType.MATH,
                             )
                             if (bClozes.isNotEmpty() && !revealAll) {
                                 TextButton(

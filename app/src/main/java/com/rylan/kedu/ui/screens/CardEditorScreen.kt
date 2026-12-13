@@ -1,6 +1,8 @@
 package com.rylan.kedu.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import com.rylan.kedu.ui.components.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -261,6 +263,7 @@ private fun TextBlockEditor(
         }
         return
     }
+    var formatting by remember(block.id) { mutableStateOf(block.formatting) }
     var wordSheet by remember { mutableStateOf(false) }
     val clozeCount = clozes.size
     var preview by remember(block.id) { mutableStateOf(false) }
@@ -288,7 +291,7 @@ private fun TextBlockEditor(
         }
         if (preview && clozes.isNotEmpty()) {
             com.rylan.kedu.ui.components.ClozeFlowText(
-                content = value.text,
+                content = value.text, formatting = formatting, code = block.type == BlockType.CODE,
                 clozes = clozes,
                 revealAll = false,
                 revealedIds = answers,
@@ -299,12 +302,26 @@ private fun TextBlockEditor(
             Text("点按下划线揭开或盖回答案", style = MaterialTheme.typography.bodySmall)
             return@Column
         }
+        if (block.type == BlockType.TEXT && lastSelection != null) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                Format.entries.forEach { style ->
+                    TextButton({
+                        val selection = lastSelection ?: return@TextButton
+                        formatting = changeFormat(formatting, value.text.length, selection.min, selection.max, style)
+                        onUpdate(block.copy(content = value.text, formatting = formatting))
+                        value = value.copy(selection = TextRange(selection.max))
+                    }) { Text(style.label) }
+                }
+                TextButton({ lastSelection = null }) { Text("完成") }
+            }
+        }
         OutlinedTextField(
             value = value,
             onValueChange = { new ->
                 if (new.text != value.text) {
                     lastSelection = null
-                    onUpdate(block.copy(content = new.text))
+                    formatting = moveFormat(formatting, value.text, new.text)
+                    onUpdate(block.copy(content = new.text, formatting = formatting))
                 }
                 value = new
                 val s = new.selection
@@ -313,6 +330,7 @@ private fun TextBlockEditor(
             visualTransformation = androidx.compose.ui.text.input.VisualTransformation { input ->
                 val styled = androidx.compose.ui.text.buildAnnotatedString {
                     append(input)
+                    decorate(input.text, formatting, block.type == BlockType.CODE, accent)
                     clozes.forEach { c ->
                         if (c.startIndex >= 0 && c.endIndex in (c.startIndex + 1)..input.length)
                             addStyle(androidx.compose.ui.text.SpanStyle(
@@ -325,7 +343,7 @@ private fun TextBlockEditor(
             },
             placeholder = {
                 Text(
-                    if (block.type == BlockType.CODE) "输入代码" else "输入内容，选中文字后可以设为挖空",
+                    if (block.type == BlockType.CODE) "输入代码" else "输入内容，选中文字可排版或挖空",
                     style = MaterialTheme.typography.bodyMedium,
                 )
             },
