@@ -230,6 +230,8 @@ private fun TextBlockEditor(
     monospace: Boolean,
 ) {
     val clozeCount = clozes.size
+    var preview by remember(block.id) { mutableStateOf(false) }
+    var answers by remember(clozes, preview) { mutableStateOf(emptySet<Long>()) }
     val accent = MaterialTheme.colorScheme.primary
     var value by remember(block.id) {
         mutableStateOf(TextFieldValue(block.content, TextRange(block.content.length)))
@@ -239,6 +241,24 @@ private fun TextBlockEditor(
     var lastSelection by remember(block.id) { mutableStateOf<TextRange?>(null) }
 
     Column(Modifier.fillMaxWidth()) {
+        if (clozes.isNotEmpty()) {
+            TextButton({ preview = !preview }) {
+                Text(if (preview) "返回编辑" else "预览挖空 · $clozeCount 处")
+            }
+        }
+        if (preview && clozes.isNotEmpty()) {
+            com.rylan.kedu.ui.components.ClozeFlowText(
+                content = value.text,
+                clozes = clozes,
+                revealAll = false,
+                revealedIds = answers,
+                onToggle = { c -> answers = if (c.id in answers) answers - c.id else answers + c.id },
+                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                monospace = monospace,
+            )
+            Text("点按下划线揭开或盖回答案", style = MaterialTheme.typography.bodySmall)
+            return@Column
+        }
         OutlinedTextField(
             value = value,
             onValueChange = { new ->
@@ -283,7 +303,7 @@ private fun TextBlockEditor(
         ) {
             val sel = lastSelection
             val hasSelection = sel != null && sel.start != sel.end && sel.min >= 0
-            if (hasSelection && sel != null && clozes.none { it.startIndex < sel.max && it.endIndex > sel.min }) {
+            if (hasSelection && clozes.none { it.startIndex < sel.max && it.endIndex > sel.min }) {
                 TextButton(
                     onClick = {
                         // 用保存的选区，确保即使失焦也能正确挖空
