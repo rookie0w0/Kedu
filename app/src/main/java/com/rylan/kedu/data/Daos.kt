@@ -23,7 +23,7 @@ interface CardDao {
     @Query(
         """
         SELECT * FROM cards
-        WHERE isDeleted = 0 AND nextReviewAt IS NOT NULL AND nextReviewAt <= :now
+        WHERE isDeleted = 0 AND completed = 0 AND nextReviewAt IS NOT NULL AND nextReviewAt <= :now
         AND NOT EXISTS (SELECT 1 FROM plans p WHERE p.id = cards.planId AND p.paused = 1)
         ORDER BY nextReviewAt ASC
         """,
@@ -45,7 +45,7 @@ interface CardDao {
     @Query(
         """
         SELECT COUNT(*) FROM cards
-        WHERE isDeleted = 0 AND nextReviewAt IS NOT NULL AND nextReviewAt <= :now
+        WHERE isDeleted = 0 AND completed = 0 AND nextReviewAt IS NOT NULL AND nextReviewAt <= :now
         AND NOT EXISTS (SELECT 1 FROM plans p WHERE p.id = cards.planId AND p.paused = 1)
         """,
     )
@@ -55,7 +55,7 @@ interface CardDao {
     @Query(
         """
         SELECT COUNT(*) FROM cards
-        WHERE isDeleted = 0 AND nextReviewAt IS NOT NULL AND nextReviewAt <= :now
+        WHERE isDeleted = 0 AND completed = 0 AND nextReviewAt IS NOT NULL AND nextReviewAt <= :now
         AND NOT EXISTS (SELECT 1 FROM plans p WHERE p.id = cards.planId AND p.paused = 1)
         """,
     )
@@ -91,7 +91,7 @@ interface CardDao {
     @Query("DELETE FROM cards WHERE id = :id")
     suspend fun hardDelete(id: Long)
 
-    @Query("UPDATE cards SET isFavorite = :fav WHERE id = :id")
+    @Query("UPDATE cards SET isFavorite = :fav, mark = CASE WHEN :fav THEN 5 ELSE 0 END WHERE id = :id")
     suspend fun setFavorite(id: Long, fav: Boolean)
 
     @Query("SELECT * FROM cards WHERE isDeleted = 0")
@@ -103,6 +103,9 @@ interface CardDao {
 
 @Dao
 interface BlockDao {
+    @Query("SELECT * FROM blocks WHERE cardId IN (SELECT id FROM cards WHERE isDeleted = 0) ORDER BY orderIndex, id")
+    fun library(): Flow<List<Block>>
+
     @Query("SELECT content FROM blocks WHERE type IN ('IMAGE','PDF','ATTACHMENT','SCAN')")
     suspend fun pictures(): List<String>
 
@@ -137,6 +140,9 @@ interface BlockDao {
 
 @Dao
 interface ClozeDao {
+    @Query("SELECT * FROM clozes ORDER BY startIndex")
+    fun library(): Flow<List<Cloze>>
+
 
     @Query("SELECT * FROM clozes WHERE blockId = :blockId ORDER BY startIndex ASC")
     suspend fun getByBlock(blockId: Long): List<Cloze>
@@ -243,7 +249,10 @@ data class DailyReviews(val dayKey: Int, val times: Int)
 
 @Dao
 interface ReviewLogDao {
-    @Query("SELECT dayKey, COUNT(*) AS times FROM review_logs GROUP BY dayKey ORDER BY dayKey")
+    @Query("SELECT * FROM review_logs ORDER BY reviewedAt DESC")
+    fun history(): Flow<List<ReviewLog>>
+
+    @Query("SELECT dayKey, COUNT(*) AS times FROM review_logs WHERE rating != 'VIEW' GROUP BY dayKey ORDER BY dayKey")
     fun daily(): Flow<List<DailyReviews>>
 
     @Query("DELETE FROM review_logs WHERE cardId = :id")
@@ -254,17 +263,17 @@ interface ReviewLogDao {
     suspend fun insert(log: ReviewLog)
 
     /** 所有有复习记录的日期（去重后按天），用于算连续天数 */
-    @Query("SELECT DISTINCT dayKey FROM review_logs ORDER BY dayKey DESC")
+    @Query("SELECT DISTINCT dayKey FROM review_logs WHERE rating != 'VIEW' ORDER BY dayKey DESC")
     fun observeDayKeys(): Flow<List<Int>>
 
-    @Query("SELECT DISTINCT dayKey FROM review_logs ORDER BY dayKey DESC")
+    @Query("SELECT DISTINCT dayKey FROM review_logs WHERE rating != 'VIEW' ORDER BY dayKey DESC")
     suspend fun allDayKeysOnce(): List<Int>
 
     /** 今日已复习的卡片数（按卡片去重，同一张卡评两次只算一张） */
-    @Query("SELECT COUNT(DISTINCT cardId) FROM review_logs WHERE dayKey = :dayKey")
+    @Query("SELECT COUNT(DISTINCT cardId) FROM review_logs WHERE rating != 'VIEW' AND dayKey = :dayKey")
     fun observeTodayReviewed(dayKey: Int): Flow<Int>
 
-    @Query("SELECT COUNT(*) FROM review_logs")
+    @Query("SELECT COUNT(*) FROM review_logs WHERE rating != 'VIEW'")
     fun observeTotalReviews(): Flow<Int>
 
     @Query("SELECT * FROM review_logs ORDER BY reviewedAt ASC")

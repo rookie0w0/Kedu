@@ -56,6 +56,7 @@ fun NewCardDialog(
                 if (plans.isNotEmpty()) {
                     Text("复习计划", style = MaterialTheme.typography.bodySmall)
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        item { FilterChip(selectedPlan == 0L, { selectedPlan = 0L }, { Text("无计划") }) }
                         items(plans.sortedByDescending { it.isDefault }, key = { it.id }) { plan ->
                             FilterChip(
                                 selected = selectedPlan?.let { it == plan.id } ?: plan.isDefault,

@@ -144,8 +144,8 @@ class KeduViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- 复习 ----------
 
-    fun record(id: Long, stage: Int, minutes: Int, rating: String) = viewModelScope.launch {
-        repo.recordReview(id, stage, System.currentTimeMillis() + minutes * 60000L, rating)
+    fun record(id: Long, stage: Int, minutes: Int, rating: String, elapsed: Long) = viewModelScope.launch {
+        repo.recordReview(id, stage, System.currentTimeMillis() + minutes * 60000L, rating, elapsed)
     }
 
 }

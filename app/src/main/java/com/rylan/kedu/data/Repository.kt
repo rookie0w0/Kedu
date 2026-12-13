@@ -29,6 +29,9 @@ class KeduRepository(private val db: KeduDatabase, private val filesDir: java.io
 
     // ---------- 卡片 ----------
 
+    fun libraryBlocks() = blockDao.library()
+    fun libraryBlanks() = clozeDao.library()
+    fun history() = reviewLogDao.history()
     fun observeAllCards(): Flow<List<Card>> = cardDao.observeAll()
 
     fun observeCardsByTag(tagId: Long): Flow<List<Card>> = cardDao.observeByTag(tagId)
@@ -50,13 +53,13 @@ class KeduRepository(private val db: KeduDatabase, private val filesDir: java.io
         tagId: Long?,
         planId: Long?,
     ): Long {
-        val plan = planId?.let { planDao.getById(it) } ?: planDao.getDefault()
+        val plan = if (planId == null) planDao.getDefault() else planDao.getById(planId)
         val now = System.currentTimeMillis()
         val card = Card(
             title = title.ifBlank { "未命名" },
             tagId = tagId,
             planId = plan?.id,
-            nextReviewAt = com.rylan.kedu.domain.Scheduler.initialReviewAt(plan, now),
+            nextReviewAt = plan?.let { com.rylan.kedu.domain.Scheduler.initialReviewAt(it, now) },
             createdAt = now,
         )
         val id = cardDao.insert(card)
@@ -218,20 +221,20 @@ class KeduRepository(private val db: KeduDatabase, private val filesDir: java.io
 
     // ---------- 复习 ----------
 
-    suspend fun recordReview(cardId: Long, stage: Int, next: Long, rating: String) = db.withTransaction {
+    suspend fun recordReview(cardId: Long, stage: Int, next: Long, rating: String, elapsedMs: Long = 0) = db.withTransaction {
         val now = System.currentTimeMillis()
         cardDao.applyReview(cardId, stage, next, now)
-        logReview(cardId, rating, now)
+        logReview(cardId, rating, now, elapsedMs)
     }
 
     /** 记一次复习流水，供连续天数统计使用 */
-    suspend fun logReview(cardId: Long, rating: String, now: Long = System.currentTimeMillis()) {
+    suspend fun logReview(cardId: Long, rating: String, now: Long = System.currentTimeMillis(), elapsedMs: Long = 0) {
         reviewLogDao.insert(
             ReviewLog(
                 cardId = cardId,
                 rating = rating,
                 dayKey = com.rylan.kedu.domain.Streak.dayKeyOf(now),
-                reviewedAt = now,
+                reviewedAt = now, elapsedMs = elapsedMs,
             ),
         )
     }

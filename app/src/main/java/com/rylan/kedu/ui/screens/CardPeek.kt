@@ -34,6 +34,7 @@ internal fun CardPeek(vm: KeduViewModel, id: Long, close: () -> Unit, edit: () -
         if (card == null || visible.isIdle && !visible.targetState) close()
     }
     if (card == null) return
+    LaunchedEffect(id) { vm.repo.logReview(id, "VIEW") }
     val dismiss = { visible.targetState = false }
     Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         AnimatedVisibility(
@@ -99,7 +100,7 @@ internal fun CardPeek(vm: KeduViewModel, id: Long, close: () -> Unit, edit: () -
                         } else Button(dismiss) { Text("完成") }
                     }
                     val plan = plans.firstOrNull { it.id == card.planId }
-                    if (!scratch && plan?.paused != true && blocks.any { it.content.isNotBlank() })
+                    if (!scratch && plan != null && !card.completed && !plan.paused && blocks.any { it.content.isNotBlank() })
                         ReviewDock(vm, card, plan, dismiss)
                 }
             }

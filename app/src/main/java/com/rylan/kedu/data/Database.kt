@@ -20,7 +20,7 @@ class Converters {
 
 @Database(
     entities = [Card::class, Block::class, Cloze::class, Tag::class, Plan::class, ReviewLog::class],
-    version = 4,
+    version = 5,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -79,6 +79,16 @@ abstract class KeduDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE cards ADD COLUMN mark INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE cards ADD COLUMN folder TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE cards ADD COLUMN completed INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("UPDATE cards SET mark = 5 WHERE isFavorite = 1")
+                db.execSQL("ALTER TABLE review_logs ADD COLUMN elapsedMs INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         fun get(context: Context): KeduDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -86,7 +96,7 @@ abstract class KeduDatabase : RoomDatabase() {
                     KeduDatabase::class.java,
                     "kedu.db",
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .addCallback(SeedCallback)
                     .build()
                     .also { INSTANCE = it }

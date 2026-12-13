@@ -16,13 +16,23 @@ import com.rylan.kedu.ui.KeduViewModel
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ReviewDock(vm: KeduViewModel, card: Card, plan: Plan?, done: () -> Unit) {
+    val timer = remember(card.id) { StudyTimer() }
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(owner, timer) {
+        val listener = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) timer.start()
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_PAUSE) timer.pause()
+        }
+        owner.lifecycle.addObserver(listener)
+        onDispose { owner.lifecycle.removeObserver(listener); timer.pause() }
+    }
     var more by remember(card.id) { mutableStateOf(false) }
     var submitted by remember(card.id) { mutableStateOf(false) }
     fun submit(stage: Int, minutes: Int, rating: String) {
         if (submitted) return
         submitted = true
         more = false
-        vm.record(card.id, stage, minutes, rating)
+        vm.record(card.id, stage, minutes, rating, timer.total())
         done()
     }
     Column(Modifier.widthIn(max = 760.dp).fillMaxWidth().padding(horizontal = 14.dp).padding(bottom = 12.dp)) {
@@ -60,4 +70,12 @@ internal fun ReviewDock(vm: KeduViewModel, card: Card, plan: Plan?, done: () -> 
             }
         }
     }
+}
+
+private class StudyTimer {
+    private var elapsed = 0L
+    private var startAt: Long? = null
+    fun start() { if (startAt == null) startAt = android.os.SystemClock.elapsedRealtime() }
+    fun total() = elapsed + (startAt?.let { android.os.SystemClock.elapsedRealtime() - it } ?: 0L)
+    fun pause() { elapsed = total(); startAt = null }
 }

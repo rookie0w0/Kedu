@@ -56,6 +56,9 @@ data class Card(
     val tagId: Long? = null,
     val planId: Long? = null,
     val isFavorite: Boolean = false,
+    @androidx.room.ColumnInfo(defaultValue = "0") val mark: Int = 0,
+    @androidx.room.ColumnInfo(defaultValue = "''") val folder: String = "",
+    @androidx.room.ColumnInfo(defaultValue = "0") val completed: Boolean = false,
     val isDeleted: Boolean = false,
     /** 下次复习时间戳；null 表示尚未开始 */
     val nextReviewAt: Long? = null,
@@ -145,6 +148,7 @@ data class ReviewLog(
     /** 当天日期，形如 20261213 */
     val dayKey: Int,
     val reviewedAt: Long = System.currentTimeMillis(),
+    @androidx.room.ColumnInfo(defaultValue = "0") val elapsedMs: Long = 0,
 )
 
 val BlockType.hasFile get() = this == BlockType.IMAGE || this == BlockType.PDF ||

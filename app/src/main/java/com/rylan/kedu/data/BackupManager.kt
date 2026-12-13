@@ -20,7 +20,7 @@ import org.json.JSONObject
  */
 object BackupManager {
 
-    private const val VERSION = 4
+    private const val VERSION = 5
 
     suspend fun export(context: Context, uri: Uri, repo: KeduRepository): Result<Int> =
         withContext(Dispatchers.IO) {
@@ -35,7 +35,7 @@ object BackupManager {
                 val root = JSONObject().apply {
                     put("reviews", JSONArray().apply {
                         logs.forEach { l ->
-                            put(JSONArray().put(l.cardId).put(l.rating).put(l.dayKey).put(l.reviewedAt))
+                            put(JSONArray().put(l.cardId).put(l.rating).put(l.dayKey).put(l.reviewedAt).put(l.elapsedMs))
                         }
                     })
                     put("version", VERSION)
@@ -76,6 +76,9 @@ object BackupManager {
                                 put("tagId", c.tagId ?: JSONObject.NULL)
                                 put("planId", c.planId ?: JSONObject.NULL)
                                 put("isFavorite", c.isFavorite)
+                                put("mark", c.mark)
+                                put("folder", c.folder)
+                                put("completed", c.completed)
                                 put("currentStage", c.currentStage)
                                 put("reviewCount", c.reviewCount)
                                 put("nextReviewAt", c.nextReviewAt ?: JSONObject.NULL)
@@ -202,6 +205,9 @@ object BackupManager {
                                         tagId = if (o.isNull("tagId")) null else o.getLong("tagId"),
                                         planId = if (o.isNull("planId")) null else o.getLong("planId"),
                                         isFavorite = o.optBoolean("isFavorite", false),
+                                        mark = o.optInt("mark", if (o.optBoolean("isFavorite")) 5 else 0).coerceIn(0,7),
+                                        folder = o.optString("folder",""),
+                                        completed = o.optBoolean("completed"),
                                         currentStage = o.optInt("currentStage", 0),
                                         reviewCount = o.optInt("reviewCount", 0),
                                         nextReviewAt = if (o.isNull("nextReviewAt")) null
@@ -259,7 +265,7 @@ object BackupManager {
                         for (i in 0 until logs.length()) {
                             val row = logs.getJSONArray(i)
                             db.reviewLogDao().insert(ReviewLog(cardId = row.getLong(0), rating = row.getString(1),
-                                dayKey = row.getInt(2), reviewedAt = row.getLong(3)))
+                                dayKey = row.getInt(2), reviewedAt = row.getLong(3), elapsedMs = row.optLong(4, 0)))
                         }
                         count
                     }
