@@ -56,6 +56,7 @@ fun TagsScreen(
     val tags by vm.tags.collectAsState()
     val tree = remember(tags) { com.rylan.kedu.domain.TagTree(tags) }
     val cards by remember { vm.repo.observeAllCards() }.collectAsState(emptyList())
+    var editing by remember { mutableStateOf<com.rylan.kedu.data.Tag?>(null) }
     var parent by remember { mutableStateOf<Long?>(null) }
     var expanded by remember { mutableStateOf<Long?>(null) }
     var showAdd by remember { mutableStateOf(false) }
@@ -126,7 +127,10 @@ fun TagsScreen(
                     if (expanded == tag.id) {
                         val ids = tree.subtree(tag.id)
                         val grouped = cards.filter { it.tagId in ids }
-                        TextButton({ parent = tag.id; showAdd = true }) { Text("＋ 添加子标签") }
+                        Row {
+                            TextButton({ parent = tag.id; showAdd = true }) { Text("＋ 添加子标签") }
+                            TextButton({ editing = tag; parent = tag.parentId; showAdd = true }) { Text("编辑与移动") }
+                        }
                         Text(tree.path(tag.id) + " · " + grouped.size + " 张", style = MaterialTheme.typography.bodySmall)
                         if (grouped.isEmpty()) Text("此标签下还没有卡片", Modifier.padding(16.dp))
                         grouped.forEach { card ->
@@ -145,11 +149,14 @@ fun TagsScreen(
 
     if (showAdd) {
         AddTagDialog(
-            parentName = parent?.let { tree.path(it) },
-            onDismiss = { showAdd = false; parent = null },
-            onConfirm = { name, colorIdx ->
+            original = editing, tree = tree, initialParent = parent,
+            onDismiss = { showAdd = false; parent = null; editing = null },
+            onConfirm = { name, colorIdx, selectedParent ->
                 showAdd = false
-                vm.createTag(name, colorIdx, null, parent)
+                val current = editing
+                if (current == null) vm.createTag(name, colorIdx, null, selectedParent)
+                else vm.editTag(current.copy(name = name.trim(), colorIndex = colorIdx, parentId = selectedParent))
+                editing = null
                 parent = null
             },
         )
@@ -158,16 +165,21 @@ fun TagsScreen(
 
 @Composable
 fun AddTagDialog(
-    parentName: String? = null,
+    original: com.rylan.kedu.data.Tag?,
+    tree: com.rylan.kedu.domain.TagTree,
+    initialParent: Long?,
     onDismiss: () -> Unit,
-    onConfirm: (name: String, colorIndex: Int) -> Unit,
+    onConfirm: (name: String, colorIndex: Int, parent: Long?) -> Unit,
 ) {
-    var name by remember { mutableStateOf("") }
-    var colorIndex by remember { mutableStateOf(0) }
+    var name by remember { mutableStateOf(original?.name ?: "") }
+    var selectedParent by remember { mutableStateOf(initialParent) }
+    var showParents by remember { mutableStateOf(false) }
+    val excluded = remember(tree, original) { original?.let { tree.subtree(it.id) } ?: emptySet() }
+    var colorIndex by remember { mutableStateOf(original?.colorIndex ?: 0) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(parentName?.let { "在「$it」下新建标签" } ?: "新建标签") },
+        title = { Text(if (original == null) "新建标签" else "编辑标签") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 OutlinedTextField(
@@ -177,6 +189,19 @@ fun AddTagDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                Box {
+                    TextButton({ showParents = true }) {
+                        Text("上级 · " + tree.path(selectedParent).ifBlank { "顶层" })
+                    }
+                    androidx.compose.material3.DropdownMenu(showParents, { showParents = false }) {
+                        val choices = listOf<Long?>(null) + tree.ordered.map { it.id }.filterNot(excluded::contains)
+                        choices.forEach { id ->
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(tree.path(id).ifBlank { "顶层" }) },
+                                onClick = { selectedParent = id; showParents = false })
+                        }
+                    }
+                }
                 Text(
                     "颜色",
                     style = MaterialTheme.typography.bodySmall,
@@ -197,9 +222,9 @@ fun AddTagDialog(
         },
         confirmButton = {
             TextButton(
-                onClick = { onConfirm(name, colorIndex) },
+                onClick = { onConfirm(name, colorIndex, selectedParent) },
                 enabled = name.isNotBlank(),
-            ) { Text("创建") }
+            ) { Text(if (original == null) "创建" else "保存") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
     )

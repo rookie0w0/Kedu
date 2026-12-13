@@ -59,7 +59,16 @@ private sealed interface Overlay {
 @Composable
 private fun Root() {
     val vm: KeduViewModel = viewModel()
-    var overlay by remember { mutableStateOf<Overlay>(Overlay.Home) }
+    // Android can reclaim the host Activity while a camera or document picker is open.
+    val editorSaver = remember {
+        androidx.compose.runtime.saveable.Saver<Overlay, Long>(
+            save = { (it as? Overlay.Editor)?.cardId ?: 0L },
+            restore = { if (it > 0L) Overlay.Editor(it) else Overlay.Home },
+        )
+    }
+    var overlay by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = editorSaver) {
+        mutableStateOf<Overlay>(Overlay.Home)
+    }
 
     // 宽度 >= 600dp 视为平板，用侧边导航
     val configuration = LocalConfiguration.current

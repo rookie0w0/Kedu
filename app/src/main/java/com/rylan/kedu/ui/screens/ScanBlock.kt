@@ -70,6 +70,12 @@ internal fun ScanBlock(block: Block, update: (Block) -> Unit, delete: () -> Unit
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val dir = remember { File(ctx.cacheDir, "capture").apply { mkdirs() } }
+    LaunchedEffect(dir) {
+        withContext(Dispatchers.IO) {
+            val cutoff = System.currentTimeMillis() - 24L * 3600 * 1000
+            dir.listFiles()?.filter { it.isFile && it.lastModified() < cutoff }?.forEach { it.delete() }
+        }
+    }
     var path by rememberSaveable(block.id) { mutableStateOf("") }
     var editing by rememberSaveable(block.id) { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }

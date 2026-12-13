@@ -79,6 +79,8 @@ class KeduViewModel(app: Application) : AndroidViewModel(app) {
         repo.createTag(name.trim(), colorIndex, planId, parentId)
     }
 
+    fun editTag(tag: Tag) = viewModelScope.launch { repo.updateTag(tag) }
+
     fun deleteTag(id: Long) = viewModelScope.launch { repo.deleteTag(id) }
 
     fun createPlan(name: String, intervals: String) = viewModelScope.launch {
