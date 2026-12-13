@@ -15,7 +15,7 @@ import com.rylan.kedu.data.Cloze
 @Composable
 internal fun EditorPane(
     modifier: Modifier, title: String, blocks: List<Block>, blanks: List<Cloze>,
-    scratch: Boolean, onChange: (Boolean) -> Unit, close: () -> Unit
+    session: ScratchSession, scratch: Boolean, onChange: (Boolean) -> Unit, close: () -> Unit
 ) {
     val scroll = rememberScrollState()
     var revealed by remember(blocks, blanks) { mutableStateOf(false) }
@@ -30,7 +30,7 @@ internal fun EditorPane(
                 TextButton(close) { Text("收起") }
             }
             if (scratch) Text("临时草稿 · 关闭编辑器后清空", style = MaterialTheme.typography.labelMedium)
-            ScratchPad(scratch, expanded = true)
+            ScratchPad(scratch, expanded = true, session = session)
             if (!scratch) {
                 Surface(Modifier.fillMaxWidth().weight(1f), shape = RoundedCornerShape(18.dp)) {
                     Column(Modifier.verticalScroll(scroll).padding(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {

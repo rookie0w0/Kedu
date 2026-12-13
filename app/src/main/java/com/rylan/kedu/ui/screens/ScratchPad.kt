@@ -14,11 +14,16 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.unit.*
 
-private data class Stroke(val points: List<Offset>, val color: Color)
+internal data class Stroke(val points: List<Offset>, val color: Color)
+
+internal class ScratchSession {
+    val strokes = mutableStateListOf<Stroke>()
+}
 
 @Composable
-internal fun ScratchPad(visible: Boolean, expanded: Boolean = false) {
-    val strokes = remember { mutableStateListOf<Stroke>() }
+internal fun ScratchPad(visible: Boolean, expanded: Boolean = false,
+                        session: ScratchSession = remember { ScratchSession() }) {
+    val strokes = session.strokes
     var color by remember { mutableStateOf(Color(0xFF2458AE)) }
     var tool by remember { mutableStateOf("笔") }
     var penOnly by remember { mutableStateOf(false) }

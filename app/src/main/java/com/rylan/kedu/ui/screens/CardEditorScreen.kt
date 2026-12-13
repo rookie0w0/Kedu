@@ -61,6 +61,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.runtime.*
 import com.rylan.kedu.ui.Glass
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.focus.onFocusChanged
 
 private class SelectionActions(val id:Long, val format:(Format)->Unit, val blank:(()->Unit)?)
 private val LocalActions = compositionLocalOf<MutableState<SelectionActions?>> { error("No editor") }
@@ -72,8 +75,22 @@ fun CardEditorScreen(
     cardId: Long,
     onBack: () -> Unit,
 ) {
-    val blocks by vm.repo.observeBlocks(cardId).collectAsState(initial = emptyList())
-    val clozes by vm.repo.observeClozes(cardId).collectAsState(initial = emptyList())
+    val content by remember(cardId) { vm.repo.observeBlocksWithClozes(cardId) }
+        .collectAsState(initial = emptyList<Block>() to emptyList<Cloze>())
+    val (blocks, clozes) = content
+    val scroll = rememberScrollState()
+    var pendingAppend by remember { mutableStateOf(false) }
+    fun append(type: BlockType) {
+        pendingAppend = true
+        vm.addBlock(cardId, type)
+    }
+    LaunchedEffect(blocks.lastOrNull()?.id) {
+        if (pendingAppend) {
+            pendingAppend = false
+            withFrameNanos { }
+            scroll.animateScrollTo(scroll.maxValue)
+        }
+    }
     val tags by vm.tags.collectAsState()
     val tree = remember(tags) { com.rylan.kedu.domain.TagTree(tags) }
     val plans by vm.plans.collectAsState()
@@ -102,6 +119,13 @@ fun CardEditorScreen(
     val actions=remember { mutableStateOf<SelectionActions?>(null) }
     val keyboard=androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val typing=WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current)>0
+    val focus = LocalFocusManager.current
+    var expanded by rememberSaveable { mutableStateOf(true) }
+    var scratch by rememberSaveable { mutableStateOf(false) }
+    val session = remember(cardId) { ScratchSession() }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val tablet = maxWidth >= 760.dp
+    val split = tablet && expanded
     CompositionLocalProvider(LocalActions provides actions) {
     Scaffold(
         topBar = {
@@ -112,6 +136,12 @@ fun CardEditorScreen(
                     Icon(if(mark==0) Icons.Outlined.FavoriteBorder else Icons.Outlined.Favorite,"标记",tint=inks.getOrElse(mark){inks[0]})
                 }
                 Text("编辑卡片",Modifier.weight(1f),maxLines=1,style=MaterialTheme.typography.titleSmall)
+                if (tablet) {
+                    TextButton({ expanded = !expanded }) {
+                        Icon(Icons.Outlined.VerticalSplit, null)
+                        Text(if (split) " 专注编辑" else " 打开侧栏")
+                    }
+                }
                 androidx.compose.foundation.layout.Box {
                     IconButton({menuOpen=true}) {Icon(Icons.Outlined.MoreHoriz,"更多")}
                     DropdownMenu(menuOpen,{menuOpen=false}) {
@@ -127,7 +157,7 @@ fun CardEditorScreen(
         },
         bottomBar = {
             Box(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(8.dp),contentAlignment=Alignment.Center) {
-                Glass {
+                Glass(Modifier.widthIn(max = 760.dp)) {
                     val selected=actions.value
                     if(selected!=null) {
                         Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
@@ -137,11 +167,20 @@ fun CardEditorScreen(
                         IconButton({actions.value=null}) {Icon(Icons.Outlined.Close,"收起排版")}
                     } else {
                         IconButton({showBlocks=true}) {Icon(Icons.Outlined.Add,"添加块")}
-                        IconButton({vm.addBlock(cardId,BlockType.TEXT)}) {Icon(Icons.Outlined.PostAdd,"文本")}
-                        IconButton({vm.addBlock(cardId,BlockType.IMAGE)}) {Icon(Icons.Outlined.Image,"图片与胶带")}
-                        IconButton({vm.addBlock(cardId,BlockType.DIVIDER)}) {Icon(Icons.Outlined.HorizontalRule,"分隔线")}
+                        IconButton({append(BlockType.TEXT)}) {Icon(Icons.Outlined.PostAdd,"文本")}
+                        IconButton({append(BlockType.IMAGE)}) {Icon(Icons.Outlined.Image,"图片与胶带")}
+                        IconButton({append(BlockType.DIVIDER)}) {Icon(Icons.Outlined.HorizontalRule,"分隔线")}
+                        if (tablet || typing) {
+                            IconButton({append(BlockType.FLIP)}) {Icon(Icons.Outlined.SwapHoriz,"翻面问答")}
+                        }
+                        if (tablet) {
+                            IconButton({append(BlockType.MATH)}) {Icon(Icons.Outlined.Functions,"公式")}
+                            IconButton({append(BlockType.CODE)}) {Icon(Icons.Outlined.Code,"代码")}
+                            IconButton({append(BlockType.PDF)}) {Icon(Icons.Outlined.PictureAsPdf,"PDF 文档")}
+                            IconButton({append(BlockType.SCAN)}) {Icon(Icons.Outlined.DocumentScanner,"文档扫描")}
+                            IconButton({append(BlockType.ATTACHMENT)}) {Icon(Icons.Outlined.AttachFile,"文件附件")}
+                        }
                         if(typing) {
-                            IconButton({vm.addBlock(cardId,BlockType.FLIP)}) {Icon(Icons.Outlined.SwapHoriz,"翻面问答")}
                             IconButton({keyboard?.hide()}) {Icon(Icons.Outlined.KeyboardHide,"收起键盘")}
                         }
                     }
@@ -149,14 +188,13 @@ fun CardEditorScreen(
             }
         }
     ) { padding ->
+        Row(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)
+            .padding(horizontal = if (tablet) 20.dp else 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally)) {
         Column(
-            Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
-                .widthIn(max = 760.dp)
-                .wrapContentWidth(Alignment.CenterHorizontally),
+            Modifier.weight(if (scratch && split) .95f else 1.15f, fill = split)
+                .widthIn(max = if (split) 960.dp else 760.dp)
+                .fillMaxSize().verticalScroll(scroll).padding(vertical = 8.dp),
         ) {
             OutlinedTextField(
                 value = title,
@@ -203,14 +241,24 @@ fun CardEditorScreen(
             if (showBlocks) {
                 BlockTypePicker(
                     onPick = { type ->
-                        vm.addBlock(cardId, type)
+                        append(type)
                         showBlocks = false
                     },
                     onDismiss = { showBlocks = false },
                 )
             }
 
-            Spacer(Modifier.height(80.dp))
+            Spacer(Modifier.height(36.dp))
+        }
+        if (split) EditorPane(Modifier.weight(1f).fillMaxHeight(), title, blocks, clozes, session, scratch,
+            onChange = { writing ->
+                scratch = writing
+                if (writing) {
+                    focus.clearFocus()
+                    keyboard?.hide()
+                }
+            }, close = { expanded = false })
+        }
         }
         }
     }
@@ -373,8 +421,12 @@ private fun TextBlockEditor(
                 fontFamily = if (monospace) androidx.compose.ui.text.font.FontFamily.Monospace
                 else androidx.compose.ui.text.font.FontFamily.Default,
             ),
-            minLines = 2,
-            modifier = Modifier.fillMaxWidth(),
+            minLines = 3,
+            modifier = Modifier.fillMaxWidth().onFocusChanged {
+                if (!it.isFocused && actions.value?.id == block.id) {
+                    lastSelection = null
+                }
+            },
         )
 
         Row(
