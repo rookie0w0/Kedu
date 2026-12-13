@@ -226,6 +226,7 @@ private fun BlockEditor(
         }
 
         BlockType.PDF, BlockType.ATTACHMENT -> DocumentBlock(block, onUpdate, onDelete, insertPage)
+        BlockType.SCAN -> ScanBlock(block, onUpdate, onDelete)
         BlockType.IMAGE -> PictureBlock(block, onUpdate, onDelete)
 
         else -> {
@@ -416,6 +417,7 @@ private fun BlockTypePicker(
                     BlockType.FLIP to "翻面问答",
                     BlockType.LINK to "网页链接",
                     BlockType.IMAGE to "图片与胶带",
+                    BlockType.SCAN to "文档扫描",
                     BlockType.PDF to "PDF 文档",
                     BlockType.ATTACHMENT to "文件附件",
                     BlockType.CODE to "代码",

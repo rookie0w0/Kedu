@@ -19,9 +19,10 @@ import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.*
 
-private fun decodePicture(file: File): ImageBitmap {
+internal fun decodePicture(file: File, software: Boolean = false): ImageBitmap {
     val bitmap = if (Build.VERSION.SDK_INT >= 28) {
         ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, info, _ ->
+            if (software) decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
             val side = maxOf(info.size.width, info.size.height)
             if (side > 2560) decoder.setTargetSize(
                 (info.size.width * 2560L / side).toInt().coerceAtLeast(1),

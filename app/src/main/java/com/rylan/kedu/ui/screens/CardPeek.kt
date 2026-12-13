@@ -71,6 +71,7 @@ internal fun CardPeek(vm: KeduViewModel, id: Long, close: () -> Unit, edit: () -
                                     BlockType.FLIP -> Flip(block, showAll)
                                     BlockType.LINK -> WebLink(block.content)
                                     BlockType.PDF, BlockType.ATTACHMENT -> DocumentBlock(block)
+                                    BlockType.SCAN -> Unit
                                     BlockType.IMAGE -> PictureBlock(block, revealAll = showAll)
                                     BlockType.DIVIDER -> HorizontalDivider()
                                     else -> if (block.content.isNotBlank()) {
