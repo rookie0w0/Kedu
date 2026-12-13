@@ -57,6 +57,13 @@ import com.rylan.kedu.data.Cloze
 import com.rylan.kedu.data.Plan
 import com.rylan.kedu.ui.KeduViewModel
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.runtime.*
+import com.rylan.kedu.ui.Glass
+
+private class SelectionActions(val id:Long, val format:(Format)->Unit, val blank:(()->Unit)?)
+private val LocalActions = compositionLocalOf<MutableState<SelectionActions?>> { error("No editor") }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -84,59 +91,63 @@ fun CardEditorScreen(
         }
     }
 
+    var info by remember { mutableStateOf(false) }
+    if(info) card?.let { c ->
+        CardInfo(c.copy(title=title),plans,{ info=false }) { card=it; vm.updateCard(it) }
+    }
+    fun finish() {
+        card?.let { vm.updateCard(it.copy(title=title.ifBlank { "未命名" })) }
+        onBack()
+    }
+    val actions=remember { mutableStateOf<SelectionActions?>(null) }
+    val keyboard=androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val typing=WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current)>0
+    CompositionLocalProvider(LocalActions provides actions) {
     Scaffold(
         topBar = {
-            TopAppBar(
-                navigationIcon = {
-                    IconButton(onClick = {
-                        card?.let { c -> vm.updateCard(c.copy(title = title.ifBlank { "未命名" })) }
-                        onBack()
-                    }) {
-                        Icon(Icons.Filled.ArrowBack, contentDescription = "返回")
+            Row(Modifier.statusBarsPadding().fillMaxWidth().padding(6.dp),verticalAlignment=Alignment.CenterVertically) {
+                IconButton({finish()}) {Icon(Icons.Outlined.Close,"返回")}
+                IconButton({info=true}) {
+                    val mark=card?.mark ?: 0
+                    Icon(if(mark==0) Icons.Outlined.FavoriteBorder else Icons.Outlined.Favorite,"标记",tint=inks.getOrElse(mark){inks[0]})
+                }
+                Text("编辑卡片",Modifier.weight(1f),maxLines=1,style=MaterialTheme.typography.titleSmall)
+                androidx.compose.foundation.layout.Box {
+                    IconButton({menuOpen=true}) {Icon(Icons.Outlined.MoreHoriz,"更多")}
+                    DropdownMenu(menuOpen,{menuOpen=false}) {
+                        DropdownMenuItem({Text("删除卡片")},{
+                            menuOpen=false
+                            scope.launch { vm.repo.softDeleteCard(cardId); onBack() }
+                        })
                     }
-                },
-                title = { Text("编辑卡片", style = MaterialTheme.typography.titleLarge) },
-                actions = {
-                    IconButton(onClick = { showBlocks = !showBlocks }) {
-                        Icon(Icons.Outlined.Add, contentDescription = "添加块")
-                    }
-                    IconButton(onClick = { menuOpen = true }) {
-                        Icon(Icons.Filled.MoreVert, contentDescription = "更多")
-                    }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        DropdownMenuItem(
-                            text = { Text("删除卡片") },
-                            onClick = {
-                                menuOpen = false
-                                scope.launch {
-                                    vm.repo.softDeleteCard(cardId)
-                                    onBack()
-                                }
-                            },
-                        )
-                        plans.forEach { p ->
-                            DropdownMenuItem(
-                                text = { Text((if (card?.planId == p.id) "✓ " else "") + p.name + if (p.paused) " · 已暂停" else "") },
-                                onClick = {
-                                    menuOpen = false
-                                    scope.launch {
-                                        card?.takeIf { it.planId != p.id }?.let { c ->
-                                            val updated = c.copy(title = title, planId = p.id, currentStage = 0,
-                                                nextReviewAt = com.rylan.kedu.domain.Scheduler.initialReviewAt(p))
-                                            card = updated
-                                            vm.repo.updateCard(updated)
-                                        }
-                                    }
-                                },
-                            )
+                }
+                IconButton({info=true}) { Icon(Icons.Outlined.Info,"卡片信息") }
+                androidx.compose.material3.FilledIconButton({finish()}) {Icon(Icons.Outlined.Check,"完成编辑")}
+            }
+        },
+        bottomBar = {
+            Box(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(8.dp),contentAlignment=Alignment.Center) {
+                Glass {
+                    val selected=actions.value
+                    if(selected!=null) {
+                        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
+                            selected.blank?.let { TextButton(it){Text("挖空")} }
+                            Format.entries.forEach { f -> TextButton({ selected.format(f) }){Text(f.label)} }
+                        }
+                        IconButton({actions.value=null}) {Icon(Icons.Outlined.Close,"收起排版")}
+                    } else {
+                        IconButton({showBlocks=true}) {Icon(Icons.Outlined.Add,"添加块")}
+                        IconButton({vm.addBlock(cardId,BlockType.TEXT)}) {Icon(Icons.Outlined.PostAdd,"文本")}
+                        IconButton({vm.addBlock(cardId,BlockType.IMAGE)}) {Icon(Icons.Outlined.Image,"图片与胶带")}
+                        IconButton({vm.addBlock(cardId,BlockType.DIVIDER)}) {Icon(Icons.Outlined.HorizontalRule,"分隔线")}
+                        if(typing) {
+                            IconButton({vm.addBlock(cardId,BlockType.FLIP)}) {Icon(Icons.Outlined.SwapHoriz,"翻面问答")}
+                            IconButton({keyboard?.hide()}) {Icon(Icons.Outlined.KeyboardHide,"收起键盘")}
                         }
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                ),
-            )
-        },
+                }
+            }
+        }
     ) { padding ->
         Column(
             Modifier
@@ -200,6 +211,7 @@ fun CardEditorScreen(
             }
 
             Spacer(Modifier.height(80.dp))
+        }
         }
     }
 }
@@ -310,18 +322,20 @@ private fun TextBlockEditor(
             Text("点按下划线揭开或盖回答案", style = MaterialTheme.typography.bodySmall)
             return@Column
         }
-        if (block.type == BlockType.TEXT && lastSelection != null) {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-                Format.entries.forEach { style ->
-                    TextButton({
-                        val selection = lastSelection ?: return@TextButton
-                        formatting = changeFormat(formatting, value.text.length, selection.min, selection.max, style)
-                        onUpdate(block.copy(content = value.text, formatting = formatting))
-                        value = value.copy(selection = TextRange(selection.max))
-                    }) { Text(style.label) }
-                }
-                TextButton({ lastSelection = null }) { Text("完成") }
+        val actions=LocalActions.current
+        val range=lastSelection
+        DisposableEffect(block.id,range,clozes,formatting) {
+            if(block.type==BlockType.TEXT && range!=null && !range.collapsed && range.max<=value.text.length) {
+                actions.value=SelectionActions(block.id,{ f ->
+                    formatting=changeFormat(formatting,value.text.length,range.min,range.max,f)
+                    onUpdate(block.copy(content=value.text,formatting=formatting))
+                },if(clozes.none {it.startIndex<range.max && it.endIndex>range.min}) {{
+                    onAddCloze(range.min,range.max)
+                    lastSelection=null
+                    value=value.copy(selection=TextRange(range.max))
+                }} else null)
             }
+            onDispose { if(actions.value?.id==block.id) actions.value=null }
         }
         OutlinedTextField(
             value = value,
@@ -333,7 +347,7 @@ private fun TextBlockEditor(
                 }
                 value = new
                 val s = new.selection
-                if (s.start != s.end) lastSelection = s
+                lastSelection = s.takeUnless { it.collapsed }
             },
             visualTransformation = androidx.compose.ui.text.input.VisualTransformation { input ->
                 val styled = androidx.compose.ui.text.buildAnnotatedString {

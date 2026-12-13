@@ -35,6 +35,8 @@ internal fun CardPeek(vm: KeduViewModel, id: Long, close: () -> Unit, edit: () -
     }
     if (card == null) return
     LaunchedEffect(id) { vm.repo.logReview(id, "VIEW") }
+    var info by remember { mutableStateOf(false) }
+    if(info) CardInfo(card,plans,{info=false}) {vm.updateCard(it)}
     val dismiss = { visible.targetState = false }
     Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         AnimatedVisibility(
@@ -54,9 +56,10 @@ internal fun CardPeek(vm: KeduViewModel, id: Long, close: () -> Unit, edit: () -
                         verticalAlignment = Alignment.CenterVertically) {
                         IconButton(dismiss) { Icon(Icons.Default.Close, "关闭卡片") }
                         IconToggleButton(card.isFavorite, { vm.toggleFavorite(card) }) {
-                            Icon(if (card.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, "收藏")
+                            Icon(if (card.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, "收藏", tint=inks.getOrElse(card.mark){inks[0]})
                         }
                         Spacer(Modifier.weight(1f))
+                        IconButton({info=true}) { Icon(Icons.Default.Info,"卡片信息") }
                         TextButton(edit) { Text("编辑") }
                     }
                     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())

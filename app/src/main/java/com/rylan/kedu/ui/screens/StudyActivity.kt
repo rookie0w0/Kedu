@@ -68,7 +68,7 @@ fun Insights(cards:List<Card>,logs:List<ReviewLog>) {
         } }
         item { Panel("复习次数") {
             Row { Metric("当日复习","${day.size}"); Metric("七日平均","%.1f".format(avg))
-                Metric("对比平均",if(day.size==avg)"持平" else "%+.1f".format(day.size-avg)) }
+                Metric("对比平均",if(day.size.toDouble()==avg)"持平" else "%+.1f".format(day.size-avg)) }
             Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                 val groups=listOf(day.count {it.rating in listOf("GOOD","EASY")},day.count {it.rating=="HARD"},day.count {it.rating=="AGAIN"})
                 (groups+(day.size-groups.sum())).forEachIndexed { i,n ->
