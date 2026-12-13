@@ -28,11 +28,13 @@ import com.rylan.kedu.data.Tag
 @Composable
 fun NewCardDialog(
     tags: List<Tag>,
+    plans: List<com.rylan.kedu.data.Plan>,
     onDismiss: () -> Unit,
-    onConfirm: (title: String, tagId: Long?) -> Unit,
+    onConfirm: (title: String, tagId: Long?, planId: Long?) -> Unit,
 ) {
     var title by remember { mutableStateOf("") }
     var selectedTagId by remember { mutableStateOf<Long?>(null) }
+    var selectedPlan by remember { mutableStateOf<Long?>(null) }
     val focus = remember { FocusRequester() }
 
     AlertDialog(
@@ -50,6 +52,18 @@ fun NewCardDialog(
                         .fillMaxWidth()
                         .focusRequester(focus),
                 )
+                if (plans.isNotEmpty()) {
+                    Text("复习计划", style = MaterialTheme.typography.bodySmall)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(plans.sortedByDescending { it.isDefault }, key = { it.id }) { plan ->
+                            FilterChip(
+                                selected = selectedPlan?.let { it == plan.id } ?: plan.isDefault,
+                                onClick = { selectedPlan = plan.id },
+                                label = { Text(plan.name + if (plan.paused) " · 已暂停" else if (plan.isDefault) " · 默认" else "") },
+                            )
+                        }
+                    }
+                }
                 if (tags.isNotEmpty()) {
                     Text(
                         "选择标签",
@@ -75,7 +89,7 @@ fun NewCardDialog(
         },
         confirmButton = {
             TextButton(
-                onClick = { onConfirm(title, selectedTagId) },
+                onClick = { onConfirm(title, selectedTagId, selectedPlan) },
                 enabled = title.isNotBlank(),
             ) { Text("创建") }
         },

@@ -148,7 +148,7 @@ private fun androidx.navigation.NavGraphBuilder.appGraph(
     onOpenPlans: () -> Unit,
 ) {
     composable(Dest.TODAY.route) {
-        TodayScreen(vm = vm, onOpenCard = onOpenCard, onStartReview = onOpenReview)
+        TodayScreen(vm = vm, onCreateCard = onCreateCard, onOpenCard = onOpenCard, onStartReview = onOpenReview)
     }
     composable(Dest.ALL.route) {
         AllCardsScreen(vm, onOpenCard, onCreateCard)

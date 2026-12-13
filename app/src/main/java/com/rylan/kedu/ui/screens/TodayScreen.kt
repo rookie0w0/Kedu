@@ -1,6 +1,8 @@
 package com.rylan.kedu.ui.screens
 
 import androidx.compose.foundation.clickable
+import androidx.compose.runtime.*
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,11 +45,20 @@ import com.rylan.kedu.ui.components.formatDate
 fun TodayScreen(
     vm: KeduViewModel,
     onOpenCard: (Long) -> Unit,
+    onCreateCard: (Long) -> Unit,
     onStartReview: () -> Unit,
 ) {
     val due by vm.dueCards.collectAsState()
     val tags by vm.tags.collectAsState()
 
+    val plans by vm.plans.collectAsState()
+    val cards by remember { vm.repo.observeAllCards() }.collectAsState(emptyList())
+    val recent = cards.take(4)
+    var add by remember { mutableStateOf(false) }
+    if (add) NewCardDialog(tags, plans, { add = false }) { title, tag, plan ->
+        add = false
+        vm.createCard(title, tag, plan, onCreateCard)
+    }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -61,6 +72,9 @@ fun TodayScreen(
                         )
                     }
                 },
+                actions = {
+                    FilledTonalButton({ add = true }, Modifier.padding(end = 14.dp)) { Text("＋ 新建卡片") }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
                 ),
@@ -68,12 +82,30 @@ fun TodayScreen(
         },
     ) { padding ->
         if (due.isEmpty()) {
-            Box(Modifier.fillMaxSize().padding(padding)) {
-                EmptyState(
-                    title = "今天没有需要复习的",
-                    subtitle = "去「全部」新建一张卡片吧",
-                    modifier = Modifier.align(Alignment.Center),
-                )
+            LazyColumn(Modifier.fillMaxSize().padding(padding),
+                contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                item {
+                    ContentContainer {
+                        Card(onClick = { add = true }, modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+                            Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(if (cards.isEmpty()) "制作第一张卡片" else "暂时没有到期卡片", style = MaterialTheme.typography.headlineSmall)
+                                Text(if (cards.isEmpty()) "选词挖空、贴图片胶带，或写一组翻面问答。" else "可以打开最近的卡片提前复习，也可以继续制卡。")
+                                Text("新建卡片  →", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                    }
+                }
+                if (recent.isNotEmpty()) {
+                    item { ContentContainer { Text("最近创建", style = MaterialTheme.typography.titleLarge) } }
+                    items(recent, key = { it.id }) { card ->
+                        val tag = tags.firstOrNull { it.id == card.tagId }
+                        ContentContainer {
+                            DueCardItem(card, tag?.name, tag?.colorIndex ?: 0) { onOpenCard(card.id) }
+                        }
+                    }
+                    item { ContentContainer { ActivityChart(vm) } }
+                }
             }
         } else {
             LazyColumn(

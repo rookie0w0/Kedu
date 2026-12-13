@@ -169,11 +169,11 @@ fun AllCardsScreen(
 
     if (showNewDialog) {
         NewCardDialog(
-            tags = tags,
+            tags = tags, plans = plans,
             onDismiss = { showNewDialog = false },
-            onConfirm = { title, tagId ->
+            onConfirm = { title, tagId, planId ->
                 showNewDialog = false
-                vm.createCard(title, tagId, null) { id -> onCreateCard(id) }
+                vm.createCard(title, tagId, planId) { id -> onCreateCard(id) }
             },
         )
     }
