@@ -1,6 +1,7 @@
 package com.rylan.kedu.data
 
 import android.content.Context
+import androidx.room.withTransaction
 import android.net.Uri
 import android.util.Base64
 import java.io.File
@@ -18,7 +19,7 @@ import org.json.JSONObject
  */
 object BackupManager {
 
-    private const val VERSION = 1
+    private const val VERSION = 2
 
     suspend fun export(context: Context, uri: Uri, repo: KeduRepository): Result<Int> =
         withContext(Dispatchers.IO) {
@@ -27,7 +28,14 @@ object BackupManager {
                 val tags = repo.allTagsOnce()
                 val plans = repo.allPlansOnce()
 
+                val ids = cards.mapTo(mutableSetOf()) { it.id }
+                val logs = repo.logs().filter { it.cardId in ids }
                 val root = JSONObject().apply {
+                    put("reviews", JSONArray().apply {
+                        logs.forEach { l ->
+                            put(JSONArray().put(l.cardId).put(l.rating).put(l.dayKey).put(l.reviewedAt))
+                        }
+                    })
                     put("version", VERSION)
                     put("exportedAt", System.currentTimeMillis())
                     put("plans", JSONArray().apply {
@@ -115,113 +123,140 @@ object BackupManager {
 
                 val root = JSONObject(text)
 
-                db.clearAllTables()
-
-                // 计划
-                val plansArr = root.optJSONArray("plans") ?: JSONArray()
-                for (i in 0 until plansArr.length()) {
-                    val o = plansArr.getJSONObject(i)
-                    db.planDao().insertAll(
-                        listOf(
-                            Plan(
-                                id = o.getLong("id"),
-                                name = o.getString("name"),
-                                intervals = o.optString("intervals", "1,2,4,7,15,30"),
-                                isDefault = o.optBoolean("isDefault", false),
-                                isTemplate = o.optBoolean("isTemplate", when (o.getLong("id")) {
-                                    1L -> o.getString("name") == "标准曲线"
-                                    2L -> o.getString("name") == "密集记忆"
-                                    3L -> o.getString("name") == "长期巩固"
-                                    else -> false
-                                }),
-                                paused = o.optBoolean("paused"),
-                                createdAt = o.optLong("createdAt", System.currentTimeMillis()),
-                            ),
-                        ),
-                    )
+                require(root.optInt("version") in 1..VERSION && root.has("cards") && root.has("plans") && root.has("tags")) {
+                    "无法识别备份，请检查文件和版本"
                 }
-
-                // 标签
-                val tagsArr = root.optJSONArray("tags") ?: JSONArray()
-                for (i in 0 until tagsArr.length()) {
-                    val o = tagsArr.getJSONObject(i)
-                    db.tagDao().insertAll(
-                        listOf(
-                            Tag(
-                                id = o.getLong("id"),
-                                name = o.getString("name"),
-                                colorIndex = o.optInt("colorIndex", 0),
-                                defaultPlanId = if (o.isNull("defaultPlanId")) null
-                                else o.getLong("defaultPlanId"),
-                                createdAt = o.optLong("createdAt", System.currentTimeMillis()),
-                            ),
-                        ),
-                    )
-                }
-
-                // 卡片 + 块 + 挖空
-                val cardsArr = root.optJSONArray("cards") ?: JSONArray()
-                var count = 0
-                for (i in 0 until cardsArr.length()) {
-                    val o = cardsArr.getJSONObject(i)
-                    val cardId = o.getLong("id")
-                    db.cardDao().insertAll(
-                        listOf(
-                            Card(
-                                id = cardId,
-                                title = o.getString("title"),
-                                tagId = if (o.isNull("tagId")) null else o.getLong("tagId"),
-                                planId = if (o.isNull("planId")) null else o.getLong("planId"),
-                                isFavorite = o.optBoolean("isFavorite", false),
-                                currentStage = o.optInt("currentStage", 0),
-                                reviewCount = o.optInt("reviewCount", 0),
-                                nextReviewAt = if (o.isNull("nextReviewAt")) null
-                                else o.getLong("nextReviewAt"),
-                                lastReviewedAt = if (o.isNull("lastReviewedAt")) null
-                                else o.getLong("lastReviewedAt"),
-                                createdAt = o.optLong("createdAt", System.currentTimeMillis()),
-                            ),
-                        ),
-                    )
-
-                    val blocksArr = o.optJSONArray("blocks") ?: JSONArray()
-                    for (j in 0 until blocksArr.length()) {
-                        val bo = blocksArr.getJSONObject(j)
-                        val type = runCatching {
-                            BlockType.valueOf(bo.optString("type", "TEXT"))
-                        }.getOrDefault(BlockType.TEXT)
-                        var content = bo.optString("content", "")
-                        if (type == BlockType.IMAGE && bo.has("picture")) {
-                            val dir = File(context.filesDir, "pictures").apply { mkdirs() }
-                            val file = File(dir, UUID.randomUUID().toString())
-                            file.writeBytes(Base64.decode(bo.getString("picture"), Base64.DEFAULT))
-                            content = file.name + "\n" + content.substringAfter('\n', "[]")
-                        }
-                        val blockId = db.blockDao().insert(
-                            Block(
-                                cardId = cardId,
-                                type = type,
-                                content = content,
-                                orderIndex = bo.optInt("orderIndex", j),
-                            ),
-                        )
-                        val clozesArr = bo.optJSONArray("clozes") ?: JSONArray()
-                        for (k in 0 until clozesArr.length()) {
-                            val co = clozesArr.getJSONObject(k)
-                            db.clozeDao().insertAll(
+                val old = db.blockDao().pictures()
+                val added = mutableListOf<File>()
+                val restored = try {
+                    db.withTransaction {
+                        db.reviewLogDao().clearAll()
+                        db.cardDao().clearAll()
+                        db.tagDao().clearAll()
+                        db.planDao().clearAll()
+                        // 计划
+                        val plansArr = root.getJSONArray("plans")
+                        for (i in 0 until plansArr.length()) {
+                            val o = plansArr.getJSONObject(i)
+                            db.planDao().insertAll(
                                 listOf(
-                                    Cloze(
-                                        blockId = blockId,
-                                        startIndex = co.getInt("start"),
-                                        endIndex = co.getInt("end"),
+                                    Plan(
+                                        id = o.getLong("id"),
+                                        name = o.getString("name"),
+                                        intervals = o.optString("intervals", "1,2,4,7,15,30"),
+                                        isDefault = o.optBoolean("isDefault", false),
+                                        isTemplate = o.optBoolean("isTemplate", when (o.getLong("id")) {
+                                            1L -> o.getString("name") == "标准曲线"
+                                            2L -> o.getString("name") == "密集记忆"
+                                            3L -> o.getString("name") == "长期巩固"
+                                            else -> false
+                                        }),
+                                        paused = o.optBoolean("paused"),
+                                        createdAt = o.optLong("createdAt", System.currentTimeMillis()),
                                     ),
                                 ),
                             )
                         }
+
+                        // 标签
+                        val tagsArr = root.getJSONArray("tags")
+                        for (i in 0 until tagsArr.length()) {
+                            val o = tagsArr.getJSONObject(i)
+                            db.tagDao().insertAll(
+                                listOf(
+                                    Tag(
+                                        id = o.getLong("id"),
+                                        name = o.getString("name"),
+                                        colorIndex = o.optInt("colorIndex", 0),
+                                        defaultPlanId = if (o.isNull("defaultPlanId")) null
+                                        else o.getLong("defaultPlanId"),
+                                        createdAt = o.optLong("createdAt", System.currentTimeMillis()),
+                                    ),
+                                ),
+                            )
+                        }
+
+                        // 卡片 + 块 + 挖空
+                        val cardsArr = root.getJSONArray("cards")
+                        var count = 0
+                        for (i in 0 until cardsArr.length()) {
+                            val o = cardsArr.getJSONObject(i)
+                            val cardId = o.getLong("id")
+                            db.cardDao().insertAll(
+                                listOf(
+                                    Card(
+                                        id = cardId,
+                                        title = o.getString("title"),
+                                        tagId = if (o.isNull("tagId")) null else o.getLong("tagId"),
+                                        planId = if (o.isNull("planId")) null else o.getLong("planId"),
+                                        isFavorite = o.optBoolean("isFavorite", false),
+                                        currentStage = o.optInt("currentStage", 0),
+                                        reviewCount = o.optInt("reviewCount", 0),
+                                        nextReviewAt = if (o.isNull("nextReviewAt")) null
+                                        else o.getLong("nextReviewAt"),
+                                        lastReviewedAt = if (o.isNull("lastReviewedAt")) null
+                                        else o.getLong("lastReviewedAt"),
+                                        createdAt = o.optLong("createdAt", System.currentTimeMillis()),
+                                    ),
+                                ),
+                            )
+
+                            val blocksArr = o.optJSONArray("blocks") ?: JSONArray()
+                            for (j in 0 until blocksArr.length()) {
+                                val bo = blocksArr.getJSONObject(j)
+                                val type = runCatching {
+                                    BlockType.valueOf(bo.optString("type", "TEXT"))
+                                }.getOrDefault(BlockType.TEXT)
+                                var content = bo.optString("content", "")
+                                if (type == BlockType.IMAGE && bo.has("picture")) {
+                                    val dir = File(context.filesDir, "pictures").apply { mkdirs() }
+                                    val file = File(dir, UUID.randomUUID().toString())
+                                    added.add(file)
+                                    file.writeBytes(Base64.decode(bo.getString("picture"), Base64.DEFAULT))
+                                    content = file.name + "\n" + content.substringAfter('\n', "[]")
+                                }
+                                val blockId = db.blockDao().insert(
+                                    Block(
+                                        cardId = cardId,
+                                        type = type,
+                                        content = content,
+                                        orderIndex = bo.optInt("orderIndex", j),
+                                    ),
+                                )
+                                val clozesArr = bo.optJSONArray("clozes") ?: JSONArray()
+                                for (k in 0 until clozesArr.length()) {
+                                    val co = clozesArr.getJSONObject(k)
+                                    db.clozeDao().insertAll(
+                                        listOf(
+                                            Cloze(
+                                                blockId = blockId,
+                                                startIndex = co.getInt("start"),
+                                                endIndex = co.getInt("end"),
+                                            ),
+                                        ),
+                                    )
+                                }
+                            }
+                            count++
+                        }
+                        val logs = root.optJSONArray("reviews") ?: JSONArray()
+                        for (i in 0 until logs.length()) {
+                            val row = logs.getJSONArray(i)
+                            db.reviewLogDao().insert(ReviewLog(cardId = row.getLong(0), rating = row.getString(1),
+                                dayKey = row.getInt(2), reviewedAt = row.getLong(3)))
+                        }
+                        count
                     }
-                    count++
+                } catch (e: Exception) {
+                    added.forEach { it.delete() }
+                    throw e
                 }
-                count
+                val retained = db.blockDao().pictures().map { it.substringBefore('\n') }.toSet()
+                old.map { it.substringBefore('\n') }.filterNot(retained::contains).forEach { name ->
+                    if (runCatching { UUID.fromString(name).toString() }.getOrNull() == name)
+                        File(context.filesDir, "pictures/$name").delete()
+                }
+                restored
             }
         }
 

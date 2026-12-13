@@ -10,6 +10,9 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface CardDao {
+    @Query("DELETE FROM cards")
+    suspend fun clearAll()
+
 
     @Query("SELECT * FROM cards WHERE isDeleted = 0 ORDER BY createdAt DESC")
     fun observeAll(): Flow<List<Card>>
@@ -173,6 +176,9 @@ interface ClozeDao {
 
 @Dao
 interface TagDao {
+    @Query("DELETE FROM tags")
+    suspend fun clearAll()
+
 
     @Query("SELECT * FROM tags ORDER BY createdAt ASC")
     fun observeAll(): Flow<List<Tag>>
@@ -201,6 +207,9 @@ interface TagDao {
 
 @Dao
 interface PlanDao {
+    @Query("DELETE FROM plans")
+    suspend fun clearAll()
+
 
     @Query("SELECT * FROM plans ORDER BY createdAt ASC")
     fun observeAll(): Flow<List<Plan>>
@@ -230,8 +239,16 @@ interface PlanDao {
     suspend fun insertAll(plans: List<Plan>)
 }
 
+data class DailyReviews(val dayKey: Int, val times: Int)
+
 @Dao
 interface ReviewLogDao {
+    @Query("SELECT dayKey, COUNT(*) AS times FROM review_logs GROUP BY dayKey ORDER BY dayKey")
+    fun daily(): Flow<List<DailyReviews>>
+
+    @Query("DELETE FROM review_logs WHERE cardId = :id")
+    suspend fun forget(id: Long)
+
 
     @Insert
     suspend fun insert(log: ReviewLog)

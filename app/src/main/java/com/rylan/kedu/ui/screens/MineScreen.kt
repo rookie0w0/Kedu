@@ -181,6 +181,7 @@ fun MineScreen(
                     }
                 }
             }
+            item { ActivityChart(vm) }
 
             item {
                 Column {

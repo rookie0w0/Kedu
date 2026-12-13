@@ -73,7 +73,10 @@ class KeduRepository(private val db: KeduDatabase, private val filesDir: java.io
 
     suspend fun hardDeleteCard(id: Long) {
         val old = blockDao.getByCard(id).filter { it.type == BlockType.IMAGE }
-        cardDao.hardDelete(id)
+        db.withTransaction {
+            cardDao.hardDelete(id)
+            reviewLogDao.forget(id)
+        }
         if (old.isNotEmpty()) releasePictures(old.map { it.content })
     }
 
@@ -231,6 +234,9 @@ class KeduRepository(private val db: KeduDatabase, private val filesDir: java.io
 
     // ---------- 统计 ----------
 
+    fun daily() = reviewLogDao.daily()
+    suspend fun logs() = reviewLogDao.getAllOnce()
+
     fun observeReviewDayKeys(): Flow<List<Int>> = reviewLogDao.observeDayKeys()
 
     fun observeTodayReviewed(dayKey: Int): Flow<Int> = reviewLogDao.observeTodayReviewed(dayKey)
@@ -246,7 +252,9 @@ class KeduRepository(private val db: KeduDatabase, private val filesDir: java.io
      * 清空后新建卡片会没有可选计划，用户得手动重建。
      */
     suspend fun clearAllData() {
-        db.clearAllTables()
+        val old = blockDao.pictures()
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { db.clearAllTables() }
+        releasePictures(old)
         val now = System.currentTimeMillis()
         planDao.insertAll(
             listOf(
