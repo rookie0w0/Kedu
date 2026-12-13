@@ -1,5 +1,12 @@
 package com.rylan.kedu.ui.screens
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.ui.graphics.Color
+import com.rylan.kedu.domain.steps
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -54,7 +61,16 @@ fun AllCardsScreen(
     onOpenCard: (Long) -> Unit,
     onCreateCard: (Long) -> Unit,
 ) {
-    val cards by vm.allCards.collectAsState()
+    val source by vm.allCards.collectAsState()
+    val plans by vm.plans.collectAsState()
+    val due by vm.dueCards.collectAsState()
+    val dueIds = due.mapTo(mutableSetOf()) { it.id }
+    var tab by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(0) }
+    val cards = when (tab) {
+        1 -> source.filter { it.id in dueIds }
+        2 -> source.sortedBy { it.nextReviewAt }
+        else -> source
+    }
     val tags by vm.tags.collectAsState()
     val keyword by vm.searchKeyword.collectAsState()
     var showNewDialog by remember { mutableStateOf(false) }
@@ -63,13 +79,18 @@ fun AllCardsScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Column {
-                        Text("全部", style = MaterialTheme.typography.titleLarge)
-                        Text(
-                            "${cards.size} 张卡片",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                    Text("卡片", style = MaterialTheme.typography.headlineMedium)
+                },
+                actions = {
+                    Row(Modifier.padding(end = 16.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(13.dp)).padding(3.dp)) {
+                        listOf("全部", "今日", "计划").forEachIndexed { i, label ->
+                            Surface(onClick = { tab = i }, shape = RoundedCornerShape(10.dp),
+                                color = if (i == tab) MaterialTheme.colorScheme.surface else Color.Transparent,
+                                shadowElevation = if (i == tab) 1.dp else 0.dp) {
+                                Text(label, Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
+                                    style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -90,6 +111,7 @@ fun AllCardsScreen(
         Column(Modifier.fillMaxSize().padding(padding)) {
             ContentContainer(maxWidth = 760) {
                 OutlinedTextField(
+                    shape = RoundedCornerShape(20.dp),
                     value = keyword,
                     onValueChange = vm::setSearch,
                     modifier = Modifier
@@ -105,7 +127,7 @@ fun AllCardsScreen(
 
             if (cards.isEmpty()) {
                 EmptyState(
-                    title = if (keyword.isBlank()) "还没有卡片" else "没找到匹配的卡片",
+                    title = if (tab == 1) "暂无到期卡片" else if (keyword.isBlank()) "还没有卡片" else "没找到匹配的卡片",
                     subtitle = if (keyword.isBlank()) "点右下角新建一张" else "换个关键词试试",
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -119,16 +141,25 @@ fun AllCardsScreen(
                     ),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    items(cards, key = { it.id }) { card ->
-                        val tag = tags.firstOrNull { it.id == card.tagId }
-                        ContentContainer(maxWidth = 760) {
-                            AllCardItem(
-                                card = card,
-                                tagName = tag?.name,
-                                tagColor = tag?.colorIndex ?: 0,
-                                onClick = { onOpenCard(card.id) },
-                                onToggleFav = { vm.toggleFavorite(card) },
-                            )
+                    cards.groupBy { if (tab == 2) it.planId else it.tagId }.forEach { (id, group) ->
+                        val title = if (tab == 2) plans.find { it.id == id }?.name ?: "无计划"
+                            else tags.find { it.id == id }?.name ?: "未分类"
+                        item {
+                            ContentContainer {
+                                Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                                    Text("${group.size} 张卡片", style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.outline)
+                                }
+                            }
+                        }
+                        items(group, key = { it.id }) { card ->
+                            val plan = plans.find { it.id == card.planId }
+                            ContentContainer {
+                                AllCardItem(card, plan, card.id in dueIds,
+                                    { onOpenCard(card.id) }, { vm.toggleFavorite(card) })
+                            }
                         }
                     }
                 }
@@ -151,45 +182,34 @@ fun AllCardsScreen(
 @Composable
 private fun AllCardItem(
     card: Card,
-    tagName: String?,
-    tagColor: Int,
+    plan: com.rylan.kedu.data.Plan?,
+    due: Boolean,
     onClick: () -> Unit,
     onToggleFav: () -> Unit,
 ) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 12.dp),
-    ) {
-        Row(verticalAlignment = Alignment.Top) {
-            Text(
-                text = card.title,
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            IconButton(onClick = onToggleFav, modifier = Modifier) {
-                Icon(
-                    imageVector = if (card.isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                    contentDescription = "收藏",
-                    tint = if (card.isFavorite) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.outline,
-                )
+    Surface(onClick = onClick, shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(start = 18.dp, top = 6.dp, end = 10.dp, bottom = 16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(card.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (due) Box(Modifier.size(10.dp).background(Color(0xFFED584C), RoundedCornerShape(50)))
+                IconButton(onToggleFav) {
+                    Icon(if (card.isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder, "收藏",
+                        tint = if (card.isFavorite) Color(0xFFD58B25) else MaterialTheme.colorScheme.outline)
+                }
             }
-        }
-        Spacer(Modifier.height(2.dp))
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            if (tagName != null) TagChip(name = tagName, colorIndex = tagColor)
-            Text(
-                text = "下次复习 ${formatDate(card.nextReviewAt)}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.outline,
-            )
+            val count = plan?.steps?.size ?: 0
+            val stage = if (card.reviewCount == 0) 0 else (card.currentStage + 1).coerceAtMost(count)
+            Row(Modifier.padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(if (plan == null) "无计划" else "$stage / $count   ${plan.name}",
+                    Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(when {
+                    plan?.paused == true -> "已暂停"
+                    due -> "待复习"
+                    else -> formatDate(card.nextReviewAt)
+                }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+            }
         }
     }
 }

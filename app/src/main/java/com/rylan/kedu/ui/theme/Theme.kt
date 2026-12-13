@@ -12,16 +12,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 /** 主色：沉稳的墨绿，贴近「年轮/刻度」的意象 */
-private val Forest = Color(0xFF2E6B52)
-private val ForestLight = Color(0xFF4A8F72)
-private val Cream = Color(0xFFF7F5F0)
-private val Ink = Color(0xFF1C1B1A)
-private val Sand = Color(0xFFE8E2D6)
+private val Forest = Color(0xFF167D6C)
+private val ForestLight = Color(0xFF37A98F)
+private val Cream = Color(0xFFF3F4F8)
+private val Ink = Color(0xFF18252A)
+private val Sand = Color(0xFFE6EAF0)
 
 private val LightColors = lightColorScheme(
     primary = Forest,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFCFE8DC),
+    primaryContainer = Color(0xFFD1F1E9),
     onPrimaryContainer = Color(0xFF0C2B1E),
     secondary = ForestLight,
     onSecondary = Color.White,
@@ -30,15 +30,15 @@ private val LightColors = lightColorScheme(
     surface = Color.White,
     onSurface = Ink,
     surfaceVariant = Sand,
-    onSurfaceVariant = Color(0xFF5C5750),
-    outline = Color(0xFF8C877E),
+    onSurfaceVariant = Color(0xFF516268),
+    outline = Color(0xFF64767B),
 )
 
 private val DarkColors = darkColorScheme(
     primary = Color(0xFF7FC8A6),
     onPrimary = Color(0xFF00382A),
     primaryContainer = Color(0xFF1F4F3C),
-    onPrimaryContainer = Color(0xFFCFE8DC),
+    onPrimaryContainer = Color(0xFFD1F1E9),
     secondary = Color(0xFF9FD4BB),
     onSecondary = Color(0xFF00382A),
     background = Color(0xFF14140F),
@@ -52,7 +52,7 @@ private val DarkColors = darkColorScheme(
 
 /** 标签配色：8 种，索引取模使用 */
 val TagColors = listOf(
-    Color(0xFF4A8F72),
+    Color(0xFF37A98F),
     Color(0xFF5B7CB8),
     Color(0xFFC4703E),
     Color(0xFF9B6BA8),
