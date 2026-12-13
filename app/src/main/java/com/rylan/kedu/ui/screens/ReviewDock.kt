@@ -15,7 +15,7 @@ import com.rylan.kedu.ui.KeduViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ReviewDock(vm: KeduViewModel, card: Card, plan: Plan?, done: () -> Unit) {
+internal fun ReviewDock(vm: KeduViewModel, card: Card, plan: Plan?, hidden: Boolean = false, done: () -> Unit) {
     val timer = remember(card.id) { StudyTimer() }
     val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     DisposableEffect(owner, timer) {
@@ -26,6 +26,7 @@ internal fun ReviewDock(vm: KeduViewModel, card: Card, plan: Plan?, done: () -> 
         owner.lifecycle.addObserver(listener)
         onDispose { owner.lifecycle.removeObserver(listener); timer.pause() }
     }
+    if (hidden) return
     var more by remember(card.id) { mutableStateOf(false) }
     var submitted by remember(card.id) { mutableStateOf(false) }
     fun submit(stage: Int, minutes: Int, rating: String) {

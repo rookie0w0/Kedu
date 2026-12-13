@@ -61,6 +61,9 @@ class StudyTest {
         repo.updatePlan(p)
         assertEquals(1, repo.observeDueCount(11).first())
         assertEquals(1, repo.daily().first().single().times)
+        repo.deletePlan(plan)
+        assertEquals(0, db.cardDao().countDueOnce(11))
+        assertTrue(repo.observeDueCards(11).first().isEmpty())
     }
 
     @Test fun removeFilesOnlyAfterLastReference() = database { _, repo ->

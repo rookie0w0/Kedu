@@ -79,13 +79,13 @@ private fun Root() {
     if (overlay == Overlay.Home || overlay is Overlay.Editor) {
         libraryState.SaveableStateProvider("library") {
             KeduApp(
-            vm = vm,
-            isWide = isWide,
-            onOpenCard = { preview = it },
-            onCreateCard = { overlay = Overlay.Editor(it) },
-            onOpenReview = { overlay = Overlay.Review(it) },
-            onOpenTrash = { overlay = Overlay.Trash },
-            onOpenPlans = { overlay = Overlay.Plans },
+                vm = vm,
+                isWide = isWide,
+                onOpenCard = { preview = it },
+                onCreateCard = { overlay = Overlay.Editor(it) },
+                onOpenReview = { overlay = Overlay.Review(it) },
+                onOpenTrash = { overlay = Overlay.Trash },
+                onOpenPlans = { overlay = Overlay.Plans },
             )
         }
     }

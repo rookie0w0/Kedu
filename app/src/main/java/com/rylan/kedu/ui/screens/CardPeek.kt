@@ -103,8 +103,8 @@ internal fun CardPeek(vm: KeduViewModel, id: Long, close: () -> Unit, edit: () -
                         } else Button(dismiss) { Text("完成") }
                     }
                     val plan = plans.firstOrNull { it.id == card.planId }
-                    if (!scratch && plan != null && !card.completed && !plan.paused && blocks.any { it.content.isNotBlank() })
-                        ReviewDock(vm, card, plan, dismiss)
+                    if (plan != null && !card.completed && !plan.paused && blocks.any { it.content.isNotBlank() })
+                        ReviewDock(vm, card, plan, hidden = scratch, done = dismiss)
                 }
             }
         }
