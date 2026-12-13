@@ -181,6 +181,7 @@ fun CardEditorScreen(
                     block = block,
                     clozes = clozes.filter { it.blockId == block.id },
                     onUpdate = { vm.updateBlock(it) },
+                    insertPage = { vm.insertPage(cardId, it) },
                     onDelete = { vm.deleteBlock(block.id) },
                     onAddCloze = { s, e -> vm.addCloze(block.id, s, e) },
                     onClearClozes = { vm.clearClozes(block.id) },
@@ -205,6 +206,7 @@ fun CardEditorScreen(
 
 @Composable
 private fun BlockEditor(
+    insertPage: (String) -> Unit,
     block: Block,
     clozes: List<Cloze>,
     onUpdate: (Block) -> Unit,
@@ -223,6 +225,7 @@ private fun BlockEditor(
             }
         }
 
+        BlockType.PDF, BlockType.ATTACHMENT -> DocumentBlock(block, onUpdate, onDelete, insertPage)
         BlockType.IMAGE -> PictureBlock(block, onUpdate, onDelete)
 
         else -> {
@@ -413,6 +416,8 @@ private fun BlockTypePicker(
                     BlockType.FLIP to "翻面问答",
                     BlockType.LINK to "网页链接",
                     BlockType.IMAGE to "图片与胶带",
+                    BlockType.PDF to "PDF 文档",
+                    BlockType.ATTACHMENT to "文件附件",
                     BlockType.CODE to "代码",
                     BlockType.MATH to "公式",
                     BlockType.DIVIDER to "分隔线",

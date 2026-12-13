@@ -103,7 +103,7 @@ interface CardDao {
 
 @Dao
 interface BlockDao {
-    @Query("SELECT content FROM blocks WHERE type = 'IMAGE'")
+    @Query("SELECT content FROM blocks WHERE type IN ('IMAGE','PDF','ATTACHMENT','SCAN')")
     suspend fun pictures(): List<String>
 
     @Query("SELECT * FROM blocks WHERE id = :id")

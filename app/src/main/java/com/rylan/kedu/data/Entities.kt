@@ -76,6 +76,9 @@ enum class BlockType {
     DIVIDER,
     FLIP,
     LINK,
+    PDF,
+    ATTACHMENT,
+    SCAN,
 }
 
 /** 内容块：卡片由若干块组成 */
@@ -143,3 +146,6 @@ data class ReviewLog(
     val dayKey: Int,
     val reviewedAt: Long = System.currentTimeMillis(),
 )
+
+val BlockType.hasFile get() = this == BlockType.IMAGE || this == BlockType.PDF ||
+    this == BlockType.ATTACHMENT || this == BlockType.SCAN

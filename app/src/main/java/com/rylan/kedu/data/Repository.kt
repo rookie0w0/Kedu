@@ -72,7 +72,7 @@ class KeduRepository(private val db: KeduDatabase, private val filesDir: java.io
     suspend fun restoreCard(id: Long) = cardDao.restore(id)
 
     suspend fun hardDeleteCard(id: Long) {
-        val old = blockDao.getByCard(id).filter { it.type == BlockType.IMAGE }
+        val old = blockDao.getByCard(id).filter { it.type.hasFile }
         db.withTransaction {
             cardDao.hardDelete(id)
             reviewLogDao.forget(id)
@@ -106,7 +106,7 @@ class KeduRepository(private val db: KeduDatabase, private val filesDir: java.io
     }
 
     suspend fun updateBlock(block: Block) {
-        if (block.type == BlockType.IMAGE) {
+        if (block.type.hasFile) {
             val old = blockDao.find(block.id)?.content
             blockDao.update(block)
             if (old != null && old.substringBefore('\n') != block.content.substringBefore('\n'))
@@ -139,7 +139,7 @@ class KeduRepository(private val db: KeduDatabase, private val filesDir: java.io
     suspend fun deleteBlock(id: Long) {
         val old = blockDao.find(id)
         blockDao.delete(id)
-        if (old?.type == BlockType.IMAGE) releasePictures(listOf(old.content))
+        if (old != null && old.type.hasFile) releasePictures(listOf(old.content))
     }
 
     suspend fun moveBlock(cardId: Long, blockId: Long, up: Boolean) {

@@ -118,6 +118,10 @@ class KeduViewModel(app: Application) : AndroidViewModel(app) {
         repo.addBlock(cardId, type)
     }
 
+    fun insertPage(cardId: Long, name: String) = viewModelScope.launch {
+        repo.addBlock(cardId, BlockType.IMAGE, name)
+    }
+
     fun updateBlock(block: Block) = viewModelScope.launch { repo.updateBlock(block) }
 
     fun deleteBlock(id: Long) = viewModelScope.launch { repo.deleteBlock(id) }
