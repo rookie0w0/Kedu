@@ -73,4 +73,34 @@ class CardNavigationTest {
         ui.onNodeWithText("重点卡").assertIsDisplayed()
         ui.onNodeWithText("基础卡").assertDoesNotExist()
     }
+
+    @Test @Config(qualifiers="w1280dp-h800dp-land",sdk=[36])
+    fun tabletEditorPreviewAndScratch() {
+        val vm = KeduViewModel(ui.activity.application)
+        runBlocking(Dispatchers.IO) { vm.repo.createCard("平板编辑", null, 0) }
+        ui.waitUntil(5000) { ui.onAllNodesWithText("平板编辑").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText("平板编辑").performClick()
+        ui.waitUntil(5000) { ui.onAllNodesWithText("编辑").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText("编辑").performClick()
+        ui.onNodeWithText("实时预览").assertIsDisplayed()
+        ui.waitUntil(5000) { ui.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size == 2 }
+        val body = ui.onAllNodes(hasSetTextAction())[1]
+        body.performClick().performTextInput("春天到了")
+        ui.waitUntil(5000) { ui.onAllNodesWithText("春天到了").fetchSemanticsNodes().size >= 2 }
+        body.performTextInputSelection(androidx.compose.ui.text.TextRange(0,2))
+        ui.onNodeWithText("挖空").performClick()
+        ui.waitUntil(5000) { ui.onAllNodesWithText("揭示答案").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText("揭示答案").performClick()
+        ui.onNodeWithText("全部盖回").assertIsDisplayed()
+        ui.onNodeWithText("手写草稿").performClick()
+        val paper=ui.onNodeWithContentDescription("草稿纸")
+        paper.assertIsDisplayed().performTouchInput { swipe(centerLeft,centerRight) }
+        paper.assert(hasStateDescription("1 笔"))
+        ui.onNodeWithText("收起").performClick()
+        paper.assertDoesNotExist()
+        ui.onNodeWithText(" 打开侧栏").performClick()
+        paper.assert(hasStateDescription("1 笔"))
+        ui.onNodeWithText("实时预览").performClick()
+        ui.onNodeWithContentDescription("公式").assertIsDisplayed()
+    }
 }
