@@ -22,6 +22,7 @@ import com.rylan.kedu.ui.components.ClozeFlowText
 internal fun CardPeek(vm: KeduViewModel, id: Long, close: () -> Unit, edit: () -> Unit) {
     val cards by remember(id) { vm.repo.observeAllCards() }.collectAsState(null)
     if (cards == null) return
+    val plans by vm.plans.collectAsState()
     val card = cards?.firstOrNull { it.id == id }
     val content by remember(id) { vm.repo.observeBlocksWithClozes(id) }.collectAsState(null)
     val (blocks, blanks) = content ?: return
@@ -92,6 +93,9 @@ internal fun CardPeek(vm: KeduViewModel, id: Long, close: () -> Unit, edit: () -
                             }
                         } else Button(dismiss) { Text("完成") }
                     }
+                    val plan = plans.firstOrNull { it.id == card.planId }
+                    if (!scratch && plan?.paused != true && blocks.any { it.content.isNotBlank() })
+                        ReviewDock(vm, card, plan, dismiss)
                 }
             }
         }

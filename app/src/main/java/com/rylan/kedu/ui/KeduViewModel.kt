@@ -138,13 +138,10 @@ class KeduViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- 复习 ----------
 
-    /**
-     * 应用一次复习评分，返回是否还有剩余待复习卡片。
-     */
-    fun review(card: Card, plan: Plan?, rating: Rating) = viewModelScope.launch {
-        val outcome = Scheduler.schedule(card, plan, rating)
-        repo.applyReview(card.id, outcome.nextStage, outcome.nextReviewAt)
+    fun record(id: Long, stage: Int, minutes: Int, rating: String) = viewModelScope.launch {
+        repo.recordReview(id, stage, System.currentTimeMillis() + minutes * 60000L, rating)
     }
+
 }
 
 /** 编辑页的状态 */

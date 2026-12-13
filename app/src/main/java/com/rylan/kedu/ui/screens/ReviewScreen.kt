@@ -235,83 +235,13 @@ fun ReviewScreen(
             HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
 
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Row(
-                Modifier
-                    .widthIn(max = 760.dp)
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                val planObj: Plan? = plan
-                RatingButton(
-                    label = "忘记",
-                    hint = Scheduler.schedule(current, planObj, Rating.AGAIN).intervalMinutes,
-                    modifier = Modifier.weight(1f),
-                    container = MaterialTheme.colorScheme.errorContainer,
-                    content = MaterialTheme.colorScheme.onErrorContainer,
-                    onClick = {
-                        vm.review(current, planObj, Rating.AGAIN)
-                        answeredCount++
-                        revealed.clear()
-                        revealAll = false
-                        if (index + 1 >= queue.size) finished = true else index++
-                    },
-                )
-                RatingButton(
-                    label = "模糊",
-                    hint = Scheduler.schedule(current, planObj, Rating.HARD).intervalMinutes,
-                    modifier = Modifier.weight(1f),
-                    container = MaterialTheme.colorScheme.surfaceVariant,
-                    content = MaterialTheme.colorScheme.onSurfaceVariant,
-                    onClick = {
-                        vm.review(current, planObj, Rating.HARD)
-                        answeredCount++
-                        revealed.clear()
-                        revealAll = false
-                        if (index + 1 >= queue.size) finished = true else index++
-                    },
-                )
-                RatingButton(
-                    label = "记得",
-                    hint = Scheduler.schedule(current, planObj, Rating.GOOD).intervalMinutes,
-                    modifier = Modifier.weight(1f),
-                    container = MaterialTheme.colorScheme.primary,
-                    content = MaterialTheme.colorScheme.onPrimary,
-                    onClick = {
-                        vm.review(current, planObj, Rating.GOOD)
-                        answeredCount++
-                        revealed.clear()
-                        revealAll = false
-                        if (index + 1 >= queue.size) finished = true else index++
-                    },
-                )
+                ReviewDock(vm, current, plan) {
+                    answeredCount++
+                    revealed.clear()
+                    revealAll = false
+                    if (index + 1 >= queue.size) finished = true else index++
+                }
             }
-            }
-        }
-    }
-}
-
-@Composable
-private fun RatingButton(
-    label: String,
-    hint: Int,
-    modifier: Modifier = Modifier,
-    container: androidx.compose.ui.graphics.Color,
-    content: androidx.compose.ui.graphics.Color,
-    onClick: () -> Unit,
-) {
-    Button(
-        onClick = onClick,
-        modifier = modifier.height(56.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = container, contentColor = content),
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(label, style = MaterialTheme.typography.titleMedium)
-            Text(
-                com.rylan.kedu.domain.durationLabel(hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = content.copy(alpha = 0.75f),
-            )
         }
     }
 }

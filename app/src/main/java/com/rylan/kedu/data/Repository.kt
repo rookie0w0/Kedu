@@ -211,8 +211,10 @@ class KeduRepository(private val db: KeduDatabase, private val filesDir: java.io
 
     // ---------- 复习 ----------
 
-    suspend fun applyReview(cardId: Long, stage: Int, next: Long?) {
-        cardDao.applyReview(cardId, stage, next, System.currentTimeMillis())
+    suspend fun recordReview(cardId: Long, stage: Int, next: Long, rating: String) = db.withTransaction {
+        val now = System.currentTimeMillis()
+        cardDao.applyReview(cardId, stage, next, now)
+        logReview(cardId, rating, now)
     }
 
     /** 记一次复习流水，供连续天数统计使用 */
