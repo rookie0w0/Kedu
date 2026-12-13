@@ -72,6 +72,7 @@ fun AllCardsScreen(
         else -> source
     }
     val tags by vm.tags.collectAsState()
+    val tree = remember(tags) { com.rylan.kedu.domain.TagTree(tags) }
     val keyword by vm.searchKeyword.collectAsState()
     var showNewDialog by remember { mutableStateOf(false) }
 
@@ -143,7 +144,7 @@ fun AllCardsScreen(
                 ) {
                     cards.groupBy { if (tab == 2) it.planId else it.tagId }.forEach { (id, group) ->
                         val title = if (tab == 2) plans.find { it.id == id }?.name ?: "无计划"
-                            else tags.find { it.id == id }?.name ?: "未分类"
+                            else tree.path(id).ifBlank { "未分类" }
                         item {
                             ContentContainer {
                                 Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 3.dp),

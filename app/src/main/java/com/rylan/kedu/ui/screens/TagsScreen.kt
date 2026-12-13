@@ -54,6 +54,9 @@ fun TagsScreen(
 
 ) {
     val tags by vm.tags.collectAsState()
+    val tree = remember(tags) { com.rylan.kedu.domain.TagTree(tags) }
+    val cards by remember { vm.repo.observeAllCards() }.collectAsState(emptyList())
+    var parent by remember { mutableStateOf<Long?>(null) }
     var expanded by remember { mutableStateOf<Long?>(null) }
     var showAdd by remember { mutableStateOf(false) }
 
@@ -94,12 +97,12 @@ fun TagsScreen(
                 modifier = Modifier.fillMaxSize().padding(padding),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             ) {
-                items(tags, key = { it.id }) { tag ->
+                items(tree.ordered, key = { it.id }) { tag ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { expanded = if (expanded == tag.id) null else tag.id }
-                            .padding(vertical = 14.dp),
+                            .padding(start = ((tree.lineage(tag.id).size - 1).coerceIn(0, 6) * 16).dp, top = 14.dp, bottom = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(
@@ -121,9 +124,12 @@ fun TagsScreen(
                         )
                     }
                     if (expanded == tag.id) {
-                        val cards by remember(tag.id) { vm.repo.observeCardsByTag(tag.id) }.collectAsState(emptyList())
-                        if (cards.isEmpty()) Text("此标签下还没有卡片", Modifier.padding(16.dp))
-                        cards.forEach { card ->
+                        val ids = tree.subtree(tag.id)
+                        val grouped = cards.filter { it.tagId in ids }
+                        TextButton({ parent = tag.id; showAdd = true }) { Text("＋ 添加子标签") }
+                        Text(tree.path(tag.id) + " · " + grouped.size + " 张", style = MaterialTheme.typography.bodySmall)
+                        if (grouped.isEmpty()) Text("此标签下还没有卡片", Modifier.padding(16.dp))
+                        grouped.forEach { card ->
                             androidx.compose.material3.Surface(onClick = { onOpenCard(card.id) },
                                 shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
                                 modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
@@ -139,10 +145,12 @@ fun TagsScreen(
 
     if (showAdd) {
         AddTagDialog(
-            onDismiss = { showAdd = false },
+            parentName = parent?.let { tree.path(it) },
+            onDismiss = { showAdd = false; parent = null },
             onConfirm = { name, colorIdx ->
                 showAdd = false
-                vm.createTag(name, colorIdx, null)
+                vm.createTag(name, colorIdx, null, parent)
+                parent = null
             },
         )
     }
@@ -150,6 +158,7 @@ fun TagsScreen(
 
 @Composable
 fun AddTagDialog(
+    parentName: String? = null,
     onDismiss: () -> Unit,
     onConfirm: (name: String, colorIndex: Int) -> Unit,
 ) {
@@ -158,7 +167,7 @@ fun AddTagDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("新建标签") },
+        title = { Text(parentName?.let { "在「$it」下新建标签" } ?: "新建标签") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 OutlinedTextField(

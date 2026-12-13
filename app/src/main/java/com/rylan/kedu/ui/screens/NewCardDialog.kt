@@ -32,6 +32,7 @@ fun NewCardDialog(
     onDismiss: () -> Unit,
     onConfirm: (title: String, tagId: Long?, planId: Long?) -> Unit,
 ) {
+    val tree = remember(tags) { com.rylan.kedu.domain.TagTree(tags) }
     var title by remember { mutableStateOf("") }
     var selectedTagId by remember { mutableStateOf<Long?>(null) }
     var selectedPlan by remember { mutableStateOf<Long?>(null) }
@@ -71,13 +72,13 @@ fun NewCardDialog(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(tags, key = { it.id }) { tag ->
+                        items(tree.ordered, key = { it.id }) { tag ->
                             FilterChip(
                                 selected = selectedTagId == tag.id,
                                 onClick = {
                                     selectedTagId = if (selectedTagId == tag.id) null else tag.id
                                 },
-                                label = { Text(tag.name) },
+                                label = { Text(tree.path(tag.id)) },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                                 ),

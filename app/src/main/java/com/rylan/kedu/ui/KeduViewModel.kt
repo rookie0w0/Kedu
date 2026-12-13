@@ -75,8 +75,8 @@ class KeduViewModel(app: Application) : AndroidViewModel(app) {
 
     fun cardsOfTag(tagId: Long): Flow<List<Card>> = repo.observeCardsByTag(tagId)
 
-    fun createTag(name: String, colorIndex: Int, planId: Long?) = viewModelScope.launch {
-        repo.createTag(name.trim(), colorIndex, planId)
+    fun createTag(name: String, colorIndex: Int, planId: Long?, parentId: Long? = null) = viewModelScope.launch {
+        repo.createTag(name.trim(), colorIndex, planId, parentId)
     }
 
     fun deleteTag(id: Long) = viewModelScope.launch { repo.deleteTag(id) }

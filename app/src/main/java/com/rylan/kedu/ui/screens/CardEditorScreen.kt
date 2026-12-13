@@ -65,6 +65,8 @@ fun CardEditorScreen(
 ) {
     val blocks by vm.repo.observeBlocks(cardId).collectAsState(initial = emptyList())
     val clozes by vm.repo.observeClozes(cardId).collectAsState(initial = emptyList())
+    val tags by vm.tags.collectAsState()
+    val tree = remember(tags) { com.rylan.kedu.domain.TagTree(tags) }
     val plans by vm.plans.collectAsState()
 
     var card by remember { mutableStateOf<Card?>(null) }
@@ -154,6 +156,20 @@ fun CardEditorScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
 
+            if (tags.isNotEmpty()) {
+                var choosing by remember { mutableStateOf(false) }
+                androidx.compose.foundation.layout.Box {
+                    TextButton({ choosing = true }) { Text("标签 · " + tree.path(card?.tagId).ifBlank { "未分类" }) }
+                    DropdownMenu(choosing, { choosing = false }) {
+                        (listOf<Long?>(null) + tree.ordered.map { it.id }).forEach { id ->
+                            DropdownMenuItem(text = { Text(tree.path(id).ifBlank { "未分类" }) }, onClick = {
+                                choosing = false
+                                card?.copy(title = title, tagId = id)?.let { card = it; vm.updateCard(it) }
+                            })
+                        }
+                    }
+                }
+            }
             Spacer(Modifier.height(16.dp))
             HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
             Spacer(Modifier.height(8.dp))

@@ -185,12 +185,16 @@ class KeduRepository(private val db: KeduDatabase, private val filesDir: java.io
 
     suspend fun getTag(id: Long): Tag? = tagDao.getById(id)
 
-    suspend fun createTag(name: String, colorIndex: Int, defaultPlanId: Long? = null): Long =
-        tagDao.insert(Tag(name = name, colorIndex = colorIndex, defaultPlanId = defaultPlanId))
+    suspend fun createTag(name: String, colorIndex: Int, defaultPlanId: Long? = null, parentId: Long? = null): Long =
+        tagDao.insert(Tag(name = name, colorIndex = colorIndex, defaultPlanId = defaultPlanId, parentId = parentId))
 
     suspend fun updateTag(tag: Tag) = tagDao.update(tag)
 
-    suspend fun deleteTag(id: Long) = tagDao.delete(id)
+    suspend fun deleteTag(id: Long) = db.withTransaction {
+        val parent = tagDao.getById(id)?.parentId
+        tagDao.getAllOnce().filter { it.parentId == id }.forEach { tagDao.update(it.copy(parentId = parent)) }
+        tagDao.delete(id)
+    }
 
     fun observeTagCardCount(tagId: Long): Flow<Int> = tagDao.observeCardCount(tagId)
 

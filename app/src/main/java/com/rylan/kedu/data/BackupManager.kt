@@ -19,7 +19,7 @@ import org.json.JSONObject
  */
 object BackupManager {
 
-    private const val VERSION = 2
+    private const val VERSION = 3
 
     suspend fun export(context: Context, uri: Uri, repo: KeduRepository): Result<Int> =
         withContext(Dispatchers.IO) {
@@ -57,6 +57,7 @@ object BackupManager {
                                 put("id", t.id)
                                 put("name", t.name)
                                 put("colorIndex", t.colorIndex)
+                                put("parentId", t.parentId ?: JSONObject.NULL)
                                 put("defaultPlanId", t.defaultPlanId ?: JSONObject.NULL)
                                 put("createdAt", t.createdAt)
                             })
@@ -83,6 +84,7 @@ object BackupManager {
                                         put(JSONObject().apply {
                                             put("type", b.type.name)
                                             put("content", b.content)
+                                            put("formatting", b.formatting)
                                             if (b.type == BlockType.IMAGE && b.content.isNotEmpty()) {
                                                 val name = UUID.fromString(b.content.substringBefore('\n')).toString()
                                                 val file = File(context.filesDir, "pictures/$name")
@@ -167,6 +169,7 @@ object BackupManager {
                                     Tag(
                                         id = o.getLong("id"),
                                         name = o.getString("name"),
+                                        parentId = if (o.isNull("parentId")) null else o.getLong("parentId"),
                                         colorIndex = o.optInt("colorIndex", 0),
                                         defaultPlanId = if (o.isNull("defaultPlanId")) null
                                         else o.getLong("defaultPlanId"),
@@ -220,6 +223,7 @@ object BackupManager {
                                         cardId = cardId,
                                         type = type,
                                         content = content,
+                                        formatting = bo.optString("formatting", ""),
                                         orderIndex = bo.optInt("orderIndex", j),
                                     ),
                                 )

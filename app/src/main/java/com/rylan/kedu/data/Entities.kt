@@ -14,6 +14,7 @@ data class Tag(
     val colorIndex: Int = 0,
     /** 该标签下的新卡片默认使用的复习计划 */
     val defaultPlanId: Long? = null,
+    val parentId: Long? = null,
     val createdAt: Long = System.currentTimeMillis(),
 )
 
@@ -97,6 +98,7 @@ data class Block(
     /** 文本内容；图片块存本地路径；代码/公式存原文 */
     val content: String = "",
     val orderIndex: Int = 0,
+    @androidx.room.ColumnInfo(defaultValue = "''") val formatting: String = "",
 )
 
 /** 挖空：记录文本块中被遮挡的字符区间 */
