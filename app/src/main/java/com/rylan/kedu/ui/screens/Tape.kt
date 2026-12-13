@@ -16,7 +16,7 @@ import org.json.JSONArray
 import kotlin.math.*
 
 private val colors = listOf(0xFFECABB9, 0xFFFFD987, 0xFF88DCC8, 0xFF9EC8FF, 0xFFC6B4EF).map { Color(it) }
-private val modes = listOf("浏览", "矩形", "直线", "自由", "橡皮")
+private val modes = listOf("浏览", "矩形", "直线", "自由", "调整", "橡皮")
 private val patterns = listOf("斜纹", "纯色", "圆点", "网格", "交叉", "横纹")
 
 private data class Tape(val mode: String, val color: Int, val pattern: Int, val points: List<Offset>) {
@@ -47,7 +47,7 @@ private fun readTapes(content: String) = runCatching {
         val a = all.getJSONArray(i)
         Tape(a.getString(0), a.getInt(1).coerceIn(colors.indices), a.getInt(2),
             (3 until a.length() step 2).map { Offset(a.getDouble(it).toFloat(), a.getDouble(it+1).toFloat()) }
-                .also { require(it.size >= 2) })
+                .also { require(it.size >= 2 && it.all { p -> p.x in 0f..1f && p.y in 0f..1f }) })
     }
 }.getOrDefault(emptyList())
 
@@ -108,6 +108,8 @@ internal fun TapePhoto(photo: ImageBitmap, block: Block, update: ((Block) -> Uni
     val opened = remember { mutableStateOf(setOf<Int>()) }
     var all by remember { mutableStateOf(false) }
     var draft by remember(mode) { mutableStateOf<Tape?>(null) }
+    var adjusting by remember(mode) { mutableIntStateOf(-1) }
+    val radius = with(androidx.compose.ui.platform.LocalDensity.current) { 16.dp.toPx() }
     fun save(items: List<Tape>) {
         if (update == null) return
         tapes.value = items
@@ -136,7 +138,11 @@ internal fun TapePhoto(photo: ImageBitmap, block: Block, update: ((Block) -> Uni
                 }
             }
         }
-        Text("拖动绘制胶带 · 点按揭开或盖回 · 长按擦除", style = MaterialTheme.typography.bodySmall)
+        Text(when (mode) {
+            "调整" -> "拖动胶带移动位置，拖动矩形右下角圆点调整大小"
+            "浏览" -> "点按揭开或盖回 · 长按擦除"
+            else -> "拖动绘制胶带 · 长按擦除"
+        }, style = MaterialTheme.typography.bodySmall)
     }
     Box(Modifier.fillMaxWidth().aspectRatio(photo.width.toFloat()/photo.height).clipToBounds()) {
         Image(photo, "卡片图片", Modifier.matchParentSize())
@@ -146,20 +152,53 @@ internal fun TapePhoto(photo: ImageBitmap, block: Block, update: ((Block) -> Uni
                 if (i >= 0) opened.value = if (i in opened.value) opened.value - i else opened.value + i
             },
             draw = { points, size, done ->
-                if (editing && points.size >= 2) {
+                if (mode == "调整" && points.size >= 2) {
+                    val start = points.first()
+                    val end = points.last().normal(size)
+                    val items = tapes.value
+                    val handle = items.indexOfLast {
+                        it.mode == "矩形" && (bounds(it.points).bottomRight.pixel(size) - start).getDistance() < radius
+                    }
+                    val i = if (handle >= 0) handle else items.indexOfLast { it.hit(start, size) }
+                    if (i >= 0) {
+                        adjusting = i
+                        val tape = items[i]
+                        val changed = if (handle >= 0) {
+                            val anchor = bounds(tape.points).topLeft
+                            listOf(anchor, Offset(end.x.coerceAtLeast((anchor.x + .01f).coerceAtMost(1f)),
+                                end.y.coerceAtLeast((anchor.y + .01f).coerceAtMost(1f))))
+                        } else {
+                            val delta = end - start.normal(size)
+                            val dx = delta.x.coerceIn(-tape.points.minOf { it.x }, 1f - tape.points.maxOf { it.x })
+                            val dy = delta.y.coerceIn(-tape.points.minOf { it.y }, 1f - tape.points.maxOf { it.y })
+                            tape.points.map { it + Offset(dx,dy) }
+                        }
+                        val replacement = tape.copy(points = changed)
+                        draft = replacement
+                        if (done) save(items.toMutableList().apply { set(i, replacement) })
+                    }
+                } else if (editing && points.size >= 2) {
                     val path = if (mode == "自由") points else listOf(points.first(), points.last())
                     val tape = Tape(mode, color.intValue, pattern.intValue, path.map { it.normal(size) })
                     draft = tape
                     if (done) save(tapes.value + tape)
-                } else draft = null
+                } else { draft = null; adjusting = -1 }
             },
             erase = { pos, size ->
                 val i = tapes.value.indexOfLast { it.hit(pos, size) }
                 if (i >= 0) save(tapes.value.filterIndexed { j, _ -> j != i })
             }
         )) {
-            tapes.value.forEachIndexed { i, tape -> paint(tape, revealAll || all || i in opened.value) }
-            draft?.let { paint(it, false) }
+            tapes.value.forEachIndexed { i, saved ->
+                val tape = if (i == adjusting) draft ?: saved else saved
+                paint(tape, revealAll || all || i in opened.value)
+                if (mode == "调整" && tape.mode == "矩形") {
+                    val corner = bounds(tape.points).bottomRight.pixel(IntSize(size.width.toInt(), size.height.toInt()))
+                    drawCircle(Color.White, 8.dp.toPx(), corner)
+                    drawCircle(Color(0xFF167D6C), 6.dp.toPx(), corner)
+                }
+            }
+            if (mode != "调整") draft?.let { paint(it, false) }
         }
     }
     if (editing && tapes.value.isNotEmpty()) {
