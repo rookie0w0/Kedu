@@ -59,9 +59,7 @@ internal fun PictureBlock(block: Block, update: ((Block) -> Unit)? = null,
     }
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         bitmap?.let { photo ->
-            Box(Modifier.fillMaxWidth().aspectRatio(photo.width.toFloat() / photo.height)) {
-                Image(photo, "卡片图片", Modifier.matchParentSize())
-            }
+            key(block.id, name, revealAll) { TapePhoto(photo, block, update, revealAll) }
         }
         if (failure) Text("图片无法读取，请重新选择", color = MaterialTheme.colorScheme.error)
         if (update != null && delete != null) {
