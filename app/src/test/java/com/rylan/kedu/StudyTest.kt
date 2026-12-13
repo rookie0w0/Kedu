@@ -1,0 +1,114 @@
+package com.rylan.kedu
+
+import android.net.Uri
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.room.Room
+import com.rylan.kedu.data.*
+import com.rylan.kedu.domain.*
+import com.rylan.kedu.ui.screens.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
+import org.junit.*
+import org.junit.Assert.*
+import org.junit.runner.RunWith
+import org.robolectric.*
+import org.robolectric.annotation.Config
+import java.io.File
+import java.util.UUID
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], qualifiers = "w800dp-h1100dp")
+class StudyTest {
+    @get:Rule val ui = createComposeRule()
+    private val context get() = RuntimeEnvironment.getApplication()
+    private fun database(test: suspend (KeduDatabase, KeduRepository) -> Unit) {
+        val db = Room.inMemoryDatabaseBuilder(context, KeduDatabase::class.java).build()
+        try {
+            runBlocking(Dispatchers.IO) { test(db, KeduRepository(db, context.filesDir)) }
+        } finally { db.close() }
+    }
+
+    @Test fun defaultsAreTemplates() = runBlocking {
+        val plans = KeduDatabase.get(context).planDao().getAllOnce()
+        assertEquals(3, plans.count { it.isTemplate })
+        assertEquals(0, plans.count { !it.isTemplate })
+        assertEquals(1, plans.count { it.isDefault })
+    }
+
+    @Test fun migrationPreservesCustomPlan() = database { db, _ ->
+        val sql = db.openHelper.writableDatabase
+        sql.execSQL("ALTER TABLE plans RENAME TO old_plans")
+        sql.execSQL("CREATE TABLE plans(id INTEGER PRIMARY KEY, name TEXT, intervals TEXT, isDefault INTEGER, createdAt INTEGER)")
+        sql.execSQL("INSERT INTO plans VALUES(1,'标准曲线','1,2,4,7,15,30',1,0),(4,'期末','1,2',0,0)")
+        KeduDatabase.MIGRATION_2_3.migrate(sql)
+        val plans = db.planDao().getAllOnce()
+        assertTrue(plans.single { it.id == 1L }.isTemplate)
+        assertFalse(plans.single { it.id == 4L }.isTemplate)
+    }
+
+    @Test fun pauseRemovesDueAndReminder() = database { db, repo ->
+        val plan = repo.createPlan("期末", "30分钟,12小时,1")
+        val id = repo.createCard("生物", null, plan)
+        val p = repo.getPlan(plan)!!
+        assertEquals(1800000L, Scheduler.initialReviewAt(p, 0))
+        assertEquals(720, Scheduler.schedule(repo.getCard(id)!!, p, Rating.GOOD).intervalMinutes)
+        repo.recordReview(id, 1, 10, "GOOD")
+        assertEquals(1, db.cardDao().countDueOnce(11))
+        repo.updatePlan(p.copy(paused = true))
+        assertEquals(0, db.cardDao().countDueOnce(11))
+        assertTrue(repo.observeDueCards(11).first().isEmpty())
+        repo.updatePlan(p)
+        assertEquals(1, repo.observeDueCount(11).first())
+        assertEquals(1, repo.daily().first().single().times)
+    }
+
+    @Test fun removeFilesOnlyAfterLastReference() = database { _, repo ->
+        val file = File(context.filesDir, "pictures/${UUID.randomUUID()}")
+        file.parentFile!!.mkdirs()
+        file.writeText("picture")
+        val card = repo.createCard("题目", null, null)
+        val id = repo.addBlock(card, BlockType.IMAGE, file.name)
+        repo.addBlock(card, BlockType.IMAGE, file.name)
+        repo.deleteBlock(id)
+        assertTrue(file.exists())
+        repo.softDeleteCard(card)
+        assertTrue(file.exists())
+        repo.hardDeleteCard(card)
+        assertFalse(file.exists())
+    }
+
+    @Test fun backupAndFailedRestore() = database { db, repo ->
+        val plan = repo.createPlan("复习", "1,2")
+        repo.updatePlan(repo.getPlan(plan)!!.copy(paused = true))
+        val card = repo.createCard("细胞", null, plan)
+        repo.recordReview(card, 1, 400, "GOOD")
+        val file = File(context.cacheDir, "study-test.json")
+        val uri = Uri.fromFile(file)
+        BackupManager.export(context, uri, repo).getOrThrow()
+        BackupManager.import(context, uri, db).getOrThrow()
+        assertEquals(1, repo.logs().size)
+        assertTrue(repo.getPlan(plan)!!.paused)
+        file.writeText("""{"version":2,"plans":[],"cards":[{}],"tags":[]}""")
+        assertTrue(BackupManager.import(context, uri, db).isFailure)
+        assertEquals("细胞", repo.getCard(card)?.title)
+        assertEquals(1, repo.logs().size)
+    }
+
+    @Test fun flipTwice() {
+        ui.setContent { Flip(Block(cardId = 1, type = BlockType.FLIP, content = "问题一\n答案一"), false) }
+        ui.onNodeWithText("答案一").assertDoesNotExist()
+        ui.onNodeWithText("问题一").performClick()
+        ui.onNodeWithText("答案一").assertIsDisplayed().performClick()
+        ui.onNodeWithText("答案一").assertDoesNotExist()
+    }
+
+    @Test fun wordSelection() {
+        var chosen = listOf<IntRange>()
+        ui.setContent { WordSheet("apple pear orange", emptyList(), {}, { chosen = it }) }
+        ui.onNodeWithText("apple").performClick()
+        ui.onNodeWithText("orange").performClick()
+        ui.onNodeWithText("设为挖空 · 2 处").performClick()
+        assertEquals(listOf(0..4, 11..16), chosen)
+    }
+}
