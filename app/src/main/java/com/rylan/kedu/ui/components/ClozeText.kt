@@ -1,6 +1,7 @@
 package com.rylan.kedu.ui.components
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.ClickableText
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -46,16 +47,22 @@ fun buildClozeAnnotatedString(
 
         val original = content.substring(start, end)
         val revealed = revealAll || id in revealedIds
+        pushStringAnnotation("answer", id.toString())
         if (revealed) {
-            withStyle(SpanStyle(color = revealedColor, fontWeight = FontWeight.Medium)) {
+            withStyle(SpanStyle(color = revealedColor, textDecoration = TextDecoration.Underline)) {
                 append(original)
             }
         } else {
             // 用全角空格占位，保持与原文字数一致的视觉长度
-            withStyle(SpanStyle(background = blankColor, color = blankColor)) {
-                append("　".repeat(original.length.coerceAtMost(80)))
+            withStyle(SpanStyle(background = blankColor, color = revealedColor, textDecoration = TextDecoration.Underline)) {
+                original.forEach { append(when (it) {
+                    '\n' -> "\n"
+                    in ' '..'~' -> "\u2002"
+                    else -> "　"
+                }) }
             }
         }
+        pop()
         cursor = end
     }
     if (cursor < content.length) append(content.substring(cursor))
@@ -75,54 +82,20 @@ fun ClozeFlowText(
     modifier: Modifier = Modifier,
     monospace: Boolean = false,
 ) {
-    val blankBg = MaterialTheme.colorScheme.primaryContainer
-    val blankFg = MaterialTheme.colorScheme.onPrimaryContainer
-    val revealedFg = MaterialTheme.colorScheme.primary
-
-    val annotated = remember(content, clozes, revealedIds, revealAll) {
-        buildAnnotatedString {
-            if (content.isEmpty()) return@buildAnnotatedString
-            val ranges = clozes
-                .filter { it.startIndex >= 0 && it.endIndex > it.startIndex && it.startIndex < content.length }
-                .map { Triple(it.id, it.startIndex, it.endIndex.coerceAtMost(content.length)) }
-                .sortedBy { it.second }
-
-            var cursor = 0
-            for ((id, start, end) in ranges) {
-                if (start < cursor) continue
-                if (cursor < start) append(content.substring(cursor, start))
-                val original = content.substring(start, end)
-                val revealed = revealAll || id in revealedIds
-                if (revealed) {
-                    withStyle(SpanStyle(color = revealedFg, fontWeight = FontWeight.Medium)) {
-                        append(original)
-                    }
-                } else {
-                    withStyle(SpanStyle(background = blankBg, color = blankFg)) {
-                        append("　".repeat(original.length.coerceAtMost(80)))
-                    }
-                }
-                cursor = end
-            }
-            if (cursor < content.length) append(content.substring(cursor))
-        }
-    }
-
-    Text(
+    val primary = MaterialTheme.colorScheme.primary
+    val annotated = buildClozeAnnotatedString(content, clozes, revealedIds, revealAll,
+        primary.copy(alpha = 0.16f), primary)
+    ClickableText(
         text = annotated,
+        modifier = modifier,
         style = MaterialTheme.typography.bodyLarge.copy(
+            color = MaterialTheme.colorScheme.onSurface,
             fontFamily = if (monospace) FontFamily.Monospace else FontFamily.Default,
         ),
-        modifier = modifier
-            .clickable {
-                // 点击文本 → 揭示下一个尚未揭示的挖空
-                if (!revealAll) {
-                    val next = clozes.firstOrNull {
-                        it.id !in revealedIds &&
-                            it.startIndex >= 0 && it.endIndex > it.startIndex
-                    }
-                    if (next != null) onToggle(next)
-                }
-            },
+        onClick = { offset ->
+            val id = annotated.getStringAnnotations("answer", offset, offset + 1)
+                .firstOrNull()?.item?.toLongOrNull()
+            if (!revealAll) clozes.firstOrNull { it.id == id }?.let(onToggle)
+        },
     )
 }

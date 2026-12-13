@@ -99,7 +99,7 @@ fun ReviewScreen(
                 },
                 actions = {
                     if (!finished) {
-                        TextButton(onClick = { revealAll = !revealAll }) {
+                        TextButton(onClick = { revealed.clear(); revealAll = !revealAll }) {
                             Icon(Icons.Outlined.Visibility, contentDescription = null)
                             Spacer(Modifier.height(0.dp))
                             Text(if (revealAll) "隐藏" else "全显")
@@ -215,7 +215,7 @@ fun ReviewScreen(
                                 clozes = bClozes,
                                 revealAll = revealAll,
                                 revealedIds = revealedForBlock,
-                                onToggle = { c -> revealed[c.id] = true },
+                                onToggle = { c -> revealed[c.id] = revealed[c.id] != true },
                                 monospace = block.type == BlockType.CODE || block.type == BlockType.MATH,
                             )
                             if (bClozes.isNotEmpty() && !revealAll) {

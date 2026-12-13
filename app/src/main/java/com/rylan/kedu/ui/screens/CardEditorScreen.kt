@@ -156,7 +156,7 @@ fun CardEditorScreen(
             HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
             Spacer(Modifier.height(8.dp))
 
-            blocks.forEach { block ->
+            blocks.forEach { block -> androidx.compose.runtime.key(block.id) {
                 BlockEditor(
                     block = block,
                     clozes = clozes.filter { it.blockId == block.id },
@@ -166,7 +166,7 @@ fun CardEditorScreen(
                     onClearClozes = { vm.clearClozes(block.id) },
                 )
                 Spacer(Modifier.height(8.dp))
-            }
+            } }
 
             if (showBlocks) {
                 BlockTypePicker(
@@ -224,7 +224,7 @@ private fun BlockEditor(
         else -> {
             TextBlockEditor(
                 block = block,
-                clozeCount = clozes.size,
+                clozes = clozes,
                 onUpdate = onUpdate,
                 onDelete = onDelete,
                 onAddCloze = onAddCloze,
@@ -238,13 +238,15 @@ private fun BlockEditor(
 @Composable
 private fun TextBlockEditor(
     block: Block,
-    clozeCount: Int,
+    clozes: List<Cloze>,
     onUpdate: (Block) -> Unit,
     onDelete: () -> Unit,
     onAddCloze: (Int, Int) -> Unit,
     onClearClozes: () -> Unit,
     monospace: Boolean,
 ) {
+    val clozeCount = clozes.size
+    val accent = MaterialTheme.colorScheme.primary
     var value by remember(block.id) {
         mutableStateOf(TextFieldValue(block.content, TextRange(block.content.length)))
     }
@@ -256,10 +258,26 @@ private fun TextBlockEditor(
         OutlinedTextField(
             value = value,
             onValueChange = { new ->
+                if (new.text != value.text) {
+                    lastSelection = null
+                    onUpdate(block.copy(content = new.text))
+                }
                 value = new
                 val s = new.selection
                 if (s.start != s.end) lastSelection = s
-                onUpdate(block.copy(content = new.text))
+            },
+            visualTransformation = androidx.compose.ui.text.input.VisualTransformation { input ->
+                val styled = androidx.compose.ui.text.buildAnnotatedString {
+                    append(input)
+                    clozes.forEach { c ->
+                        if (c.startIndex >= 0 && c.endIndex in (c.startIndex + 1)..input.length)
+                            addStyle(androidx.compose.ui.text.SpanStyle(
+                                background = accent.copy(alpha = .16f), color = accent,
+                                textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline
+                            ), c.startIndex, c.endIndex)
+                    }
+                }
+                androidx.compose.ui.text.input.TransformedText(styled, androidx.compose.ui.text.input.OffsetMapping.Identity)
             },
             placeholder = {
                 Text(
@@ -281,7 +299,7 @@ private fun TextBlockEditor(
         ) {
             val sel = lastSelection
             val hasSelection = sel != null && sel.start != sel.end && sel.min >= 0
-            if (hasSelection) {
+            if (hasSelection && sel != null && clozes.none { it.startIndex < sel.max && it.endIndex > sel.min }) {
                 TextButton(
                     onClick = {
                         // 用保存的选区，确保即使失焦也能正确挖空
