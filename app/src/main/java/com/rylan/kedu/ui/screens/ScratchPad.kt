@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.*
 private data class Stroke(val points: List<Offset>, val color: Color)
 
 @Composable
-internal fun ScratchPad(visible: Boolean) {
+internal fun ScratchPad(visible: Boolean, expanded: Boolean = false) {
     val strokes = remember { mutableStateListOf<Stroke>() }
     var color by remember { mutableStateOf(Color(0xFF2458AE)) }
     var tool by remember { mutableStateOf("笔") }
@@ -25,7 +25,7 @@ internal fun ScratchPad(visible: Boolean) {
     if (!visible) return
     var draft by remember(tool, penOnly) { mutableStateOf(emptyList<Offset>()) }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth().height((maxHeight * .38f).coerceAtMost(380.dp))) {
+        Column(if (expanded) Modifier.fillMaxSize() else Modifier.fillMaxWidth().height((maxHeight * .38f).coerceAtMost(380.dp))) {
             Row(Modifier.horizontalScroll(rememberScrollState())) {
                 FilterChip(penOnly, { penOnly = !penOnly }, { Text("仅用笔") }, Modifier.padding(end = 4.dp))
                 listOf("蓝笔" to 0xFF2458AE, "黑笔" to 0xFF192A31, "红笔" to 0xFFBE3546).forEach { (label, rgb) ->
@@ -35,7 +35,7 @@ internal fun ScratchPad(visible: Boolean) {
                 FilterChip(tool == "橡皮", { tool = if (tool == "笔") "橡皮" else "笔" }, { Text("橡皮") })
                 TextButton({ strokes.removeLastOrNull() }, enabled = strokes.isNotEmpty()) { Text("撤销") }
                 TextButton({ strokes.clear() }, enabled = strokes.isNotEmpty()) { Text("清空") }
-                Text("长按可擦除 · 换题清空", Modifier.padding(14.dp), style = MaterialTheme.typography.bodySmall)
+                Text(if (expanded) "长按擦除 · 离开编辑器清空" else "长按可擦除 · 换题清空", Modifier.padding(14.dp), style = MaterialTheme.typography.bodySmall)
             }
             Canvas(Modifier.semantics {
                 contentDescription = "草稿纸"

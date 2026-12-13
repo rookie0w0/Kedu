@@ -15,6 +15,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.rylan.kedu.data.BlockType
+import com.rylan.kedu.data.Block
+import com.rylan.kedu.data.Cloze
 import com.rylan.kedu.ui.KeduViewModel
 import com.rylan.kedu.ui.components.ClozeFlowText
 
@@ -29,7 +31,6 @@ internal fun CardPeek(vm: KeduViewModel, id: Long, close: () -> Unit, edit: () -
     val visible = remember { MutableTransitionState(false).apply { targetState = true } }
     var showAll by remember { mutableStateOf(false) }
     var scratch by remember { mutableStateOf(false) }
-    var answers by remember { mutableStateOf(emptySet<Long>()) }
     LaunchedEffect(visible.isIdle, visible.targetState, card) {
         if (card == null || visible.isIdle && !visible.targetState) close()
     }
@@ -69,25 +70,7 @@ internal fun CardPeek(vm: KeduViewModel, id: Long, close: () -> Unit, edit: () -
                         if (blocks.all { it.content.isBlank() }) {
                             OutlinedButton(edit) { Text("添加卡片内容") }
                         }
-                        blocks.forEach { block ->
-                            key(block.id) {
-                                when (block.type) {
-                                    BlockType.FLIP -> Flip(block, showAll)
-                                    BlockType.LINK -> WebLink(block.content)
-                                    BlockType.PDF, BlockType.ATTACHMENT -> DocumentBlock(block)
-                                    BlockType.SCAN -> Unit
-                                    BlockType.IMAGE -> PictureBlock(block, revealAll = showAll)
-                                    BlockType.DIVIDER -> HorizontalDivider()
-                                    else -> if (block.content.isNotBlank()) {
-                                        if (block.type == BlockType.MATH && (blanks.none { it.blockId == block.id } || showAll)) Formula(block.content)
-                                        else ClozeFlowText(block.content, blanks.filter { it.blockId == block.id },
-                                            showAll, answers, { c ->
-                                                answers = if (c.id in answers) answers - c.id else answers + c.id
-                                            }, formatting = block.formatting, code = block.type == BlockType.CODE, monospace = block.type == BlockType.CODE || block.type == BlockType.MATH)
-                                    }
-                                }
-                            }
-                        }
+                        StudyContent(blocks, blanks, showAll)
                     }
                     ScratchPad(scratch)
                     Row(Modifier.fillMaxWidth().padding(12.dp),
@@ -97,7 +80,7 @@ internal fun CardPeek(vm: KeduViewModel, id: Long, close: () -> Unit, edit: () -
                         Spacer(Modifier.weight(1f))
                         val masks = blocks.any { it.type == BlockType.FLIP || it.type == BlockType.IMAGE && it.content.contains("\n[[") }
                         if (blanks.isNotEmpty() || masks) {
-                            Button({ showAll = !showAll; answers = emptySet() }) {
+                            Button({ showAll = !showAll }) {
                                 Text(if (showAll) "全部盖回" else "揭示答案")
                             }
                         } else Button(dismiss) { Text("完成") }
@@ -105,6 +88,30 @@ internal fun CardPeek(vm: KeduViewModel, id: Long, close: () -> Unit, edit: () -
                     val plan = plans.firstOrNull { it.id == card.planId }
                     if (plan != null && !card.completed && !plan.paused && blocks.any { it.content.isNotBlank() })
                         ReviewDock(vm, card, plan, hidden = scratch, done = dismiss)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun StudyContent(blocks: List<Block>, blanks: List<Cloze>, showAll: Boolean) {
+    var answers by remember(showAll, blanks) { mutableStateOf(emptySet<Long>()) }
+    blocks.forEach { block ->
+        key(block.id) {
+            when (block.type) {
+                BlockType.FLIP -> Flip(block, showAll)
+                BlockType.LINK -> WebLink(block.content)
+                BlockType.PDF, BlockType.ATTACHMENT -> DocumentBlock(block)
+                BlockType.SCAN -> Unit
+                BlockType.IMAGE -> PictureBlock(block, revealAll = showAll)
+                BlockType.DIVIDER -> HorizontalDivider()
+                else -> if (block.content.isNotBlank()) {
+                    if (block.type == BlockType.MATH && (blanks.none { it.blockId == block.id } || showAll)) Formula(block.content)
+                    else ClozeFlowText(block.content, blanks.filter { it.blockId == block.id },
+                        showAll, answers, { c ->
+                            answers = if (c.id in answers) answers - c.id else answers + c.id
+                        }, formatting = block.formatting, code = block.type == BlockType.CODE, monospace = block.type == BlockType.CODE || block.type == BlockType.MATH)
                 }
             }
         }
