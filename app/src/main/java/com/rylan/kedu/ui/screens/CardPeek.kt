@@ -1,0 +1,99 @@
+package com.rylan.kedu.ui.screens
+
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.rylan.kedu.data.BlockType
+import com.rylan.kedu.ui.KeduViewModel
+import com.rylan.kedu.ui.components.ClozeFlowText
+
+@Composable
+internal fun CardPeek(vm: KeduViewModel, id: Long, close: () -> Unit, edit: () -> Unit) {
+    val cards by remember(id) { vm.repo.observeAllCards() }.collectAsState(null)
+    if (cards == null) return
+    val card = cards?.firstOrNull { it.id == id }
+    val content by remember(id) { vm.repo.observeBlocksWithClozes(id) }.collectAsState(null)
+    val (blocks, blanks) = content ?: return
+    val visible = remember { MutableTransitionState(false).apply { targetState = true } }
+    var showAll by remember { mutableStateOf(false) }
+    var scratch by remember { mutableStateOf(false) }
+    var answers by remember { mutableStateOf(emptySet<Long>()) }
+    LaunchedEffect(visible.isIdle, visible.targetState, card) {
+        if (card == null || visible.isIdle && !visible.targetState) close()
+    }
+    if (card == null) return
+    val dismiss = { visible.targetState = false }
+    Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        AnimatedVisibility(
+            visibleState = visible,
+            enter = fadeIn(tween(150)) + scaleIn(initialScale = .87f,
+                animationSpec = spring(dampingRatio = .78f, stiffness = 460f)) +
+                slideInVertically(tween(220)) { it / 14 },
+            exit = fadeOut(tween(130)) + scaleOut(targetScale = .91f, animationSpec = tween(150)),
+        ) {
+            Surface(
+                modifier = Modifier.padding(14.dp).widthIn(max = 820.dp).fillMaxWidth()
+                    .heightIn(max = 840.dp).fillMaxHeight(.88f),
+                shape = RoundedCornerShape(26.dp), shadowElevation = 12.dp,
+            ) {
+                Column {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(dismiss) { Icon(Icons.Default.Close, "关闭卡片") }
+                        IconToggleButton(card.isFavorite, { vm.toggleFavorite(card) }) {
+                            Icon(if (card.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, "收藏")
+                        }
+                        Spacer(Modifier.weight(1f))
+                        TextButton(edit) { Text("编辑") }
+                    }
+                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                        .padding(horizontal = 22.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Text(card.title, style = MaterialTheme.typography.headlineSmall)
+                        if (blocks.all { it.content.isBlank() }) {
+                            OutlinedButton(edit) { Text("添加卡片内容") }
+                        }
+                        blocks.forEach { block ->
+                            key(block.id) {
+                                when (block.type) {
+                                    BlockType.IMAGE -> PictureBlock(block, revealAll = showAll)
+                                    BlockType.DIVIDER -> HorizontalDivider()
+                                    else -> if (block.content.isNotBlank()) {
+                                        ClozeFlowText(block.content, blanks.filter { it.blockId == block.id },
+                                            showAll, answers, { c ->
+                                                answers = if (c.id in answers) answers - c.id else answers + c.id
+                                            }, monospace = block.type == BlockType.CODE || block.type == BlockType.MATH)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    ScratchPad(scratch)
+                    Row(Modifier.fillMaxWidth().padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilledTonalButton({ scratch = !scratch }) { Text(if (scratch) "收起" else "草稿") }
+                        Spacer(Modifier.weight(1f))
+                        val masks = blocks.any { it.type == BlockType.IMAGE && it.content.contains("\n[[") }
+                        if (blanks.isNotEmpty() || masks) {
+                            Button({ showAll = !showAll; answers = emptySet() }) {
+                                Text(if (showAll) "全部盖回" else "揭示答案")
+                            }
+                        } else Button(dismiss) { Text("完成") }
+                    }
+                }
+            }
+        }
+    }
+}

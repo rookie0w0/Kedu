@@ -58,6 +58,7 @@ fun KeduApp(
     vm: KeduViewModel,
     isWide: Boolean,
     onOpenCard: (Long) -> Unit,
+    onCreateCard: (Long) -> Unit,
     onOpenReview: () -> Unit,
     onOpenTrash: () -> Unit,
     onOpenPlans: () -> Unit,
@@ -94,7 +95,7 @@ fun KeduApp(
                 startDestination = Dest.TODAY.route,
                 modifier = Modifier.fillMaxSize(),
             ) {
-                appGraph(vm, onOpenCard, onOpenReview, onOpenTrash, onOpenPlans, onOpenTagsManage)
+                appGraph(vm, onOpenCard, onCreateCard, onOpenReview, onOpenTrash, onOpenPlans, onOpenTagsManage)
             }
         }
     } else {
@@ -125,7 +126,7 @@ fun KeduApp(
                     .fillMaxSize()
                     .padding(padding),
             ) {
-                appGraph(vm, onOpenCard, onOpenReview, onOpenTrash, onOpenPlans, onOpenTagsManage)
+                appGraph(vm, onOpenCard, onCreateCard, onOpenReview, onOpenTrash, onOpenPlans, onOpenTagsManage)
             }
         }
     }
@@ -142,6 +143,7 @@ private fun androidx.navigation.NavHostController.navigateToTab(route: String) {
 private fun androidx.navigation.NavGraphBuilder.appGraph(
     vm: KeduViewModel,
     onOpenCard: (Long) -> Unit,
+    onCreateCard: (Long) -> Unit,
     onOpenReview: () -> Unit,
     onOpenTrash: () -> Unit,
     onOpenPlans: () -> Unit,
@@ -151,7 +153,7 @@ private fun androidx.navigation.NavGraphBuilder.appGraph(
         TodayScreen(vm = vm, onOpenCard = onOpenCard, onStartReview = onOpenReview)
     }
     composable(Dest.ALL.route) {
-        AllCardsScreen(vm = vm, onOpenCard = onOpenCard)
+        AllCardsScreen(vm, onOpenCard, onCreateCard)
     }
     composable(Dest.TAGS.route) {
         TagsScreen(vm = vm, onOpenCard = onOpenCard, onManage = onOpenTagsManage)

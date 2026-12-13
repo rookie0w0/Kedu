@@ -65,25 +65,30 @@ private fun Root() {
     val configuration = LocalConfiguration.current
     val isWide = configuration.screenWidthDp >= 600
 
+    var preview by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Long?>(null) }
+    if (overlay == Overlay.Home || overlay is Overlay.Editor) {
+        KeduApp(
+            vm = vm,
+            isWide = isWide,
+            onOpenCard = { preview = it },
+            onCreateCard = { overlay = Overlay.Editor(it) },
+            onOpenReview = { overlay = Overlay.Review },
+            onOpenTrash = { overlay = Overlay.Trash },
+            onOpenPlans = { overlay = Overlay.Plans },
+            onOpenTagsManage = { overlay = Overlay.Plans },
+        )
+    }
     when (val o = overlay) {
-        is Overlay.Home -> {
-            KeduApp(
-                vm = vm,
-                isWide = isWide,
-                onOpenCard = { id -> overlay = Overlay.Editor(id) },
-                onOpenReview = { overlay = Overlay.Review },
-                onOpenTrash = { overlay = Overlay.Trash },
-                onOpenPlans = { overlay = Overlay.Plans },
-                onOpenTagsManage = { overlay = Overlay.Plans },
-            )
-        }
-
+        is Overlay.Home -> preview?.let { id ->
+            com.rylan.kedu.ui.screens.CardPeek(vm, id,
+                close = { preview = null },
+                edit = { overlay = Overlay.Editor(id) })
+        } ?: Unit
         is Overlay.Editor -> {
-            CardEditorScreen(
-                vm = vm,
-                cardId = o.cardId,
-                onBack = { overlay = Overlay.Home },
-            )
+            androidx.activity.compose.BackHandler { overlay = Overlay.Home }
+            Surface(Modifier.fillMaxSize()) {
+                CardEditorScreen(vm, o.cardId) { overlay = Overlay.Home }
+            }
         }
 
         is Overlay.Review -> {

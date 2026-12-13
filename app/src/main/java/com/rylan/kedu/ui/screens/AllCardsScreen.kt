@@ -52,6 +52,7 @@ import com.rylan.kedu.ui.components.formatDate
 fun AllCardsScreen(
     vm: KeduViewModel,
     onOpenCard: (Long) -> Unit,
+    onCreateCard: (Long) -> Unit,
 ) {
     val cards by vm.allCards.collectAsState()
     val tags by vm.tags.collectAsState()
@@ -141,7 +142,7 @@ fun AllCardsScreen(
             onDismiss = { showNewDialog = false },
             onConfirm = { title, tagId ->
                 showNewDialog = false
-                vm.createCard(title, tagId, null) { id -> onOpenCard(id) }
+                vm.createCard(title, tagId, null) { id -> onCreateCard(id) }
             },
         )
     }
