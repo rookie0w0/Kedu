@@ -34,4 +34,22 @@ class CardNavigationTest {
         ui.waitForIdle()
         ui.onNodeWithText("列表交互测试").assertIsDisplayed()
     }
+
+    @Test @Config(qualifiers="w390dp-h844dp",sdk=[36])
+    fun phoneActivityAndFilters() {
+        ui.onNodeWithContentDescription("今日").performClick()
+        ui.onNodeWithText("没有待复习卡片").assertIsDisplayed()
+        ui.onNodeWithContentDescription("统计").performClick()
+        ui.onNodeWithText("今日成果").assertIsDisplayed()
+        ui.onNodeWithContentDescription("日历").performClick()
+        ui.onNodeWithContentDescription("下个月").performClick()
+        ui.onNodeWithContentDescription("过滤条件").performClick()
+        ui.onNodeWithText("红色").performClick()
+        ui.onNodeWithText("应用筛选").performClick()
+        ui.onNodeWithText("清除").assertIsDisplayed()
+        ui.onNodeWithContentDescription("搜索").performClick()
+        ui.onNodeWithText("搜索卡片").assertIsDisplayed()
+        ui.onNodeWithContentDescription("关闭搜索").performClick()
+        ui.onNodeWithContentDescription("上个月").assertIsDisplayed()
+    }
 }

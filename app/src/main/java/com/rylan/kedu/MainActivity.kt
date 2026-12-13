@@ -75,8 +75,10 @@ private fun Root() {
     val isWide = configuration.screenWidthDp >= 600
 
     var preview by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Long?>(null) }
+    val libraryState = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     if (overlay == Overlay.Home || overlay is Overlay.Editor) {
-        KeduApp(
+        libraryState.SaveableStateProvider("library") {
+            KeduApp(
             vm = vm,
             isWide = isWide,
             onOpenCard = { preview = it },
@@ -84,7 +86,8 @@ private fun Root() {
             onOpenReview = { overlay = Overlay.Review(it) },
             onOpenTrash = { overlay = Overlay.Trash },
             onOpenPlans = { overlay = Overlay.Plans },
-        )
+            )
+        }
     }
     when (val o = overlay) {
         is Overlay.Home -> preview?.let { id ->
