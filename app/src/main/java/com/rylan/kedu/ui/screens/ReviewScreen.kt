@@ -82,6 +82,7 @@ fun ReviewScreen(
     }
 
     val current: Card? = queue.getOrNull(index)
+    var scratch by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -99,6 +100,7 @@ fun ReviewScreen(
                 },
                 actions = {
                     if (!finished) {
+                        TextButton(onClick = { scratch = !scratch }) { Text(if (scratch) "收起" else "草稿") }
                         TextButton(onClick = { revealed.clear(); revealAll = !revealAll }) {
                             Icon(Icons.Outlined.Visibility, contentDescription = null)
                             Spacer(Modifier.height(0.dp))
@@ -228,6 +230,7 @@ fun ReviewScreen(
             }
             }
 
+            androidx.compose.runtime.key(current.id) { ScratchPad(scratch) }
             HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
 
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
