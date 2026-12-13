@@ -68,6 +68,8 @@ internal fun CardPeek(vm: KeduViewModel, id: Long, close: () -> Unit, edit: () -
                         blocks.forEach { block ->
                             key(block.id) {
                                 when (block.type) {
+                                    BlockType.FLIP -> Flip(block, showAll)
+                                    BlockType.LINK -> WebLink(block.content)
                                     BlockType.IMAGE -> PictureBlock(block, revealAll = showAll)
                                     BlockType.DIVIDER -> HorizontalDivider()
                                     else -> if (block.content.isNotBlank()) {
@@ -86,7 +88,7 @@ internal fun CardPeek(vm: KeduViewModel, id: Long, close: () -> Unit, edit: () -
                         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilledTonalButton({ scratch = !scratch }) { Text(if (scratch) "收起" else "草稿") }
                         Spacer(Modifier.weight(1f))
-                        val masks = blocks.any { it.type == BlockType.IMAGE && it.content.contains("\n[[") }
+                        val masks = blocks.any { it.type == BlockType.FLIP || it.type == BlockType.IMAGE && it.content.contains("\n[[") }
                         if (blanks.isNotEmpty() || masks) {
                             Button({ showAll = !showAll; answers = emptySet() }) {
                                 Text(if (showAll) "全部盖回" else "揭示答案")

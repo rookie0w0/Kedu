@@ -201,6 +201,8 @@ fun ReviewScreen(
                             )
                         }
 
+                        BlockType.FLIP -> Flip(block, revealAll)
+                        BlockType.LINK -> WebLink(block.content)
                         BlockType.IMAGE -> PictureBlock(block, revealAll = revealAll)
 
                         else -> {

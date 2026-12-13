@@ -231,6 +231,21 @@ private fun TextBlockEditor(
     onClearClozes: () -> Unit,
     monospace: Boolean,
 ) {
+    if (block.type == BlockType.FLIP || block.type == BlockType.LINK) {
+        var input by remember(block.id) { mutableStateOf(block.content) }
+        val flip = block.type == BlockType.FLIP
+        Column {
+            OutlinedTextField(input, { input = it; onUpdate(block.copy(content = it)) },
+                label = { Text(if (flip) "首行写问题，换行写答案" else "网页地址 https://") },
+                modifier = Modifier.fillMaxWidth(), minLines = if (flip) 3 else 1, singleLine = !flip)
+            if (input.isNotBlank()) {
+                if (flip) Flip(block.copy(content = input), false) else WebLink(input)
+            }
+            TextButton(onDelete) { Text("删除此块") }
+        }
+        return
+    }
+    var wordSheet by remember { mutableStateOf(false) }
     val clozeCount = clozes.size
     var preview by remember(block.id) { mutableStateOf(false) }
     var answers by remember(clozes, preview) { mutableStateOf(emptySet<Long>()) }
@@ -243,6 +258,13 @@ private fun TextBlockEditor(
     var lastSelection by remember(block.id) { mutableStateOf<TextRange?>(null) }
 
     Column(Modifier.fillMaxWidth()) {
+        if (wordSheet) WordSheet(value.text, clozes, { wordSheet = false }) { selected ->
+            selected.forEach { onAddCloze(it.first, it.last + 1) }
+            lastSelection = null
+        }
+        if (value.text.isNotBlank() && !preview && block.type == BlockType.TEXT) {
+            TextButton({ wordSheet = true }) { Text("批量选词挖空") }
+        }
         if (clozes.isNotEmpty()) {
             TextButton({ preview = !preview }) {
                 Text(if (preview) "返回编辑" else "预览挖空 · $clozeCount 处")
@@ -347,9 +369,11 @@ private fun BlockTypePicker(
         onDismissRequest = onDismiss,
         title = { Text("添加内容块") },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 listOf(
                     BlockType.TEXT to "文本",
+                    BlockType.FLIP to "翻面问答",
+                    BlockType.LINK to "网页链接",
                     BlockType.IMAGE to "图片与胶带",
                     BlockType.CODE to "代码",
                     BlockType.MATH to "公式",

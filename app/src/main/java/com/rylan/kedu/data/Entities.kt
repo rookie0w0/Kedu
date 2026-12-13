@@ -74,6 +74,8 @@ enum class BlockType {
     CODE,
     MATH,
     DIVIDER,
+    FLIP,
+    LINK,
 }
 
 /** 内容块：卡片由若干块组成 */
