@@ -62,7 +62,6 @@ fun KeduApp(
     onOpenReview: () -> Unit,
     onOpenTrash: () -> Unit,
     onOpenPlans: () -> Unit,
-    onOpenTagsManage: () -> Unit,
 ) {
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
@@ -95,7 +94,7 @@ fun KeduApp(
                 startDestination = Dest.TODAY.route,
                 modifier = Modifier.fillMaxSize(),
             ) {
-                appGraph(vm, onOpenCard, onCreateCard, onOpenReview, onOpenTrash, onOpenPlans, onOpenTagsManage)
+                appGraph(vm, onOpenCard, onCreateCard, onOpenReview, onOpenTrash, onOpenPlans)
             }
         }
     } else {
@@ -126,7 +125,7 @@ fun KeduApp(
                     .fillMaxSize()
                     .padding(padding),
             ) {
-                appGraph(vm, onOpenCard, onCreateCard, onOpenReview, onOpenTrash, onOpenPlans, onOpenTagsManage)
+                appGraph(vm, onOpenCard, onCreateCard, onOpenReview, onOpenTrash, onOpenPlans)
             }
         }
     }
@@ -147,7 +146,6 @@ private fun androidx.navigation.NavGraphBuilder.appGraph(
     onOpenReview: () -> Unit,
     onOpenTrash: () -> Unit,
     onOpenPlans: () -> Unit,
-    onOpenTagsManage: () -> Unit,
 ) {
     composable(Dest.TODAY.route) {
         TodayScreen(vm = vm, onOpenCard = onOpenCard, onStartReview = onOpenReview)
@@ -156,7 +154,7 @@ private fun androidx.navigation.NavGraphBuilder.appGraph(
         AllCardsScreen(vm, onOpenCard, onCreateCard)
     }
     composable(Dest.TAGS.route) {
-        TagsScreen(vm = vm, onOpenCard = onOpenCard, onManage = onOpenTagsManage)
+        TagsScreen(vm = vm, onOpenCard = onOpenCard)
     }
     composable(Dest.MINE.route) {
         MineScreen(vm = vm, onOpenTrash = onOpenTrash, onOpenPlans = onOpenPlans)

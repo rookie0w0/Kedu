@@ -51,9 +51,10 @@ import com.rylan.kedu.ui.theme.tagColor
 fun TagsScreen(
     vm: KeduViewModel,
     onOpenCard: (Long) -> Unit,
-    onManage: () -> Unit,
+
 ) {
     val tags by vm.tags.collectAsState()
+    var expanded by remember { mutableStateOf<Long?>(null) }
     var showAdd by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -97,7 +98,7 @@ fun TagsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable(onClick = onManage)
+                            .clickable { expanded = if (expanded == tag.id) null else tag.id }
                             .padding(vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -118,6 +119,17 @@ fun TagsScreen(
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.outline,
                         )
+                    }
+                    if (expanded == tag.id) {
+                        val cards by remember(tag.id) { vm.repo.observeCardsByTag(tag.id) }.collectAsState(emptyList())
+                        if (cards.isEmpty()) Text("此标签下还没有卡片", Modifier.padding(16.dp))
+                        cards.forEach { card ->
+                            androidx.compose.material3.Surface(onClick = { onOpenCard(card.id) },
+                                shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+                                Text(card.title, Modifier.padding(16.dp))
+                            }
+                        }
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
                 }

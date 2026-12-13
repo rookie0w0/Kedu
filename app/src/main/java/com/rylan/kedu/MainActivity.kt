@@ -75,7 +75,6 @@ private fun Root() {
             onOpenReview = { overlay = Overlay.Review },
             onOpenTrash = { overlay = Overlay.Trash },
             onOpenPlans = { overlay = Overlay.Plans },
-            onOpenTagsManage = { overlay = Overlay.Plans },
         )
     }
     when (val o = overlay) {
