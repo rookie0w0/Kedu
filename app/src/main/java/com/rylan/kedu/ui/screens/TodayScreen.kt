@@ -101,7 +101,7 @@ fun TodayScreen(
                     items(recent, key = { it.id }) { card ->
                         val tag = tags.firstOrNull { it.id == card.tagId }
                         ContentContainer {
-                            DueCardItem(card, tag?.name, tag?.colorIndex ?: 0) { onOpenCard(card.id) }
+                            DueCardItem(card, tag?.name, tag?.colorIndex ?: 0, plans.any { it.id == card.planId && it.paused }) { onOpenCard(card.id) }
                         }
                     }
                     item { ContentContainer { ActivityChart(vm) } }
@@ -170,6 +170,7 @@ private fun DueCardItem(
     card: Card,
     tagName: String?,
     tagColor: Int,
+    paused: Boolean = false,
     onClick: () -> Unit,
 ) {
     Card(
@@ -193,7 +194,7 @@ private fun DueCardItem(
                     TagChip(name = tagName, colorIndex = tagColor)
                 }
                 Text(
-                    text = "应复习于 ${formatDate(card.nextReviewAt)}",
+                    text = if (paused) "已暂停" else "复习时间  ${formatDate(card.nextReviewAt)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.outline,
                 )

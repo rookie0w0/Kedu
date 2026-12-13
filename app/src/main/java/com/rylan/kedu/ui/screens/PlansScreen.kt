@@ -45,6 +45,8 @@ import com.rylan.kedu.ui.KeduViewModel
 @Composable
 fun PlansScreen(vm: KeduViewModel, onBack: () -> Unit) {
     val plans by vm.plans.collectAsState()
+    var editing by remember { mutableStateOf<com.rylan.kedu.data.Plan?>(null) }
+    var deleting by remember { mutableStateOf<com.rylan.kedu.data.Plan?>(null) }
     var showAdd by remember { mutableStateOf(false) }
 
     var expanded by remember { mutableStateOf<Long?>(null) }
@@ -103,9 +105,10 @@ fun PlansScreen(vm: KeduViewModel, onBack: () -> Unit) {
                                     Text("●   第 ${i + 1} 次     ${if (i == 0) "新建" else "上次复习"}后 ${durationLabel(minutes)}",
                                         Modifier.padding(vertical = 6.dp), style = MaterialTheme.typography.bodyMedium)
                                 }
+                                if (!template) TextButton({ editing = plan }) { Text("编辑间隔") }
                                 if (!plan.isDefault) Row {
                                     TextButton({ vm.setDefaultPlan(plan.id) }) { Text("设为默认") }
-                                    if (!template) TextButton({ vm.deletePlan(plan.id) }) { Text("删除计划") }
+                                    if (!template) TextButton({ deleting = plan }) { Text("删除计划") }
                                 }
                             }
                         }
@@ -115,12 +118,23 @@ fun PlansScreen(vm: KeduViewModel, onBack: () -> Unit) {
         }
     }
 
-    if (showAdd) {
+    deleting?.let { plan ->
+        AlertDialog(onDismissRequest = { deleting = null },
+            title = { Text("删除「${plan.name}」？") },
+            text = { Text("卡片会保留，已有复习时间不变。之后评分将使用标准间隔。") },
+            confirmButton = { TextButton({ vm.deletePlan(plan.id); deleting = null }) { Text("删除计划") } },
+            dismissButton = { TextButton({ deleting = null }) { Text("取消") } })
+    }
+    if (showAdd || editing != null) {
         AddPlanDialog(
-            onDismiss = { showAdd = false },
+            plan = editing,
+            onDismiss = { showAdd = false; editing = null },
             onConfirm = { name, intervals ->
                 showAdd = false
-                vm.createPlan(name, intervals)
+                val original = editing
+                if (original == null) vm.createPlan(name, intervals)
+                else vm.updatePlan(original.copy(name = name.trim(), intervals = intervals))
+                editing = null
             },
         )
     }
@@ -128,15 +142,16 @@ fun PlansScreen(vm: KeduViewModel, onBack: () -> Unit) {
 
 @Composable
 private fun AddPlanDialog(
+    plan: com.rylan.kedu.data.Plan?,
     onDismiss: () -> Unit,
     onConfirm: (String, String) -> Unit,
 ) {
-    var name by remember { mutableStateOf("") }
-    var intervals by remember { mutableStateOf("1,2,4,7,15,30") }
+    var name by remember { mutableStateOf(plan?.name ?: "") }
+    var intervals by remember { mutableStateOf(plan?.intervals ?: "1,2,4,7,15,30") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("新建复习计划") },
+        title = { Text(if (plan == null) "新建复习计划" else "编辑计划") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
@@ -166,7 +181,7 @@ private fun AddPlanDialog(
             TextButton(
                 onClick = { onConfirm(name, intervals) },
                 enabled = name.isNotBlank() && parseMinutes(intervals) != null,
-            ) { Text("创建") }
+            ) { Text(if (plan == null) "创建" else "保存") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
     )

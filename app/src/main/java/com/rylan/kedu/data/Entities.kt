@@ -22,14 +22,13 @@ data class Tag(
 data class Plan(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
-    /** 间隔天数列表，逗号分隔，如 "1,2,4,7,15,30" */
+    /** 复习间隔，纯数字按天计，逗号分隔，如 "1,2,4,7,15,30" */
     val intervals: String = "1,2,4,7,15,30",
     val isDefault: Boolean = false,
     @androidx.room.ColumnInfo(defaultValue = "0") val isTemplate: Boolean = false,
     @androidx.room.ColumnInfo(defaultValue = "0") val paused: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
-) {
-}
+)
 
 /** 卡片 */
 @Entity(
@@ -142,4 +141,3 @@ data class ReviewLog(
     val dayKey: Int,
     val reviewedAt: Long = System.currentTimeMillis(),
 )
-
