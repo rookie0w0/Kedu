@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.rylan.kedu.notify.Reminder
 import com.rylan.kedu.ui.KeduApp
 import com.rylan.kedu.ui.KeduViewModel
 import com.rylan.kedu.ui.screens.CardEditorScreen
@@ -27,6 +28,12 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+
+        // 通知渠道要先建好，且每次启动重排一次闹钟，
+        // 防止系统清理掉闹钟后提醒就永久失效了。
+        Reminder.ensureChannel(this)
+        Reminder.rescheduleIfNeeded(this)
+
         setContent {
             KeduTheme {
                 Surface(

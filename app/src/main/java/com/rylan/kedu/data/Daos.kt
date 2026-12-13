@@ -46,6 +46,15 @@ interface CardDao {
     )
     fun observeDueCount(now: Long): Flow<Int>
 
+    /** 通知里用，一次性取值 */
+    @Query(
+        """
+        SELECT COUNT(*) FROM cards
+        WHERE isDeleted = 0 AND nextReviewAt IS NOT NULL AND nextReviewAt <= :now
+        """,
+    )
+    suspend fun countDueOnce(now: Long): Int
+
     @Insert
     suspend fun insert(card: Card): Long
 

@@ -7,10 +7,20 @@
 - 卡片 + 内容块编辑（文本 / 图片 / 代码 / 公式）
 - 文本挖空复习（选中文字设为空，复习时点击揭示）
 - 可自定义复习计划（遗忘曲线时间表）
+- 三档评分（忘记 / 模糊 / 记得），每档实时显示下次间隔
 - 标签分类
+- 每日定时提醒（默认 8:00，没有待复习就不打扰）
 - 纯本地存储，**不申请网络权限**
-- 手机 / 平板自适应布局
-- 数据导出与恢复
+- 手机 / 平板自适应布局（`screenWidthDp >= 600` 切侧边导航）
+- 数据导出与恢复（JSON，走系统文件选择器）
+
+## 安装到手机
+
+```
+app/build/outputs/apk/debug/app-debug.apk
+```
+
+把这个文件传到手机上点开安装即可（需要允许「安装未知来源应用」）。已用 Android 15 手机模拟器与 Android 平板模拟器双端验证。
 
 ## 环境要求
 
@@ -52,11 +62,22 @@ export ANDROID_HOME="$HOME/Library/Android/sdk"
 
 ```
 app/src/main/java/com/rylan/kedu/
-├── data/          # Room 实体、DAO、数据库
-├── domain/        # 复习调度算法
-└── MainActivity.kt
+├── data/          # Room 实体、DAO、数据库、仓库、备份
+├── domain/        # 复习调度算法（Scheduler）
+├── notify/        # 每日提醒（AlarmManager + 通知）
+├── ui/
+│   ├── components/  # 挖空渲染、限宽容器、标签片
+│   ├── screens/     # 今日 / 全部 / 标签 / 我的 / 编辑 / 复习 / 回收站 / 计划
+│   └── theme/
+└── MainActivity.kt  # 简易全屏路由（Overlay）
 docs/PRD.md        # 产品需求文档
 ```
+
+## 已知限制
+
+- 图片块目前只存在数据库里记录路径，还未接入相册选择与私有目录拷贝
+- 备份文件不打包图片等二进制资源
+- 公式用等宽字体呈现，不做 LaTeX 渲染
 
 ## 文档
 

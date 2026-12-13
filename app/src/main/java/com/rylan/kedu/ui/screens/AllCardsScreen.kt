@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rylan.kedu.data.Card
 import com.rylan.kedu.ui.KeduViewModel
+import com.rylan.kedu.ui.components.ContentContainer
 import com.rylan.kedu.ui.components.EmptyState
 import com.rylan.kedu.ui.components.TagChip
 import com.rylan.kedu.ui.components.formatDate
@@ -86,18 +87,20 @@ fun AllCardsScreen(
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            OutlinedTextField(
-                value = keyword,
-                onValueChange = vm::setSearch,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                placeholder = { Text("搜索标题") },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = {}),
-            )
+            ContentContainer(maxWidth = 760) {
+                OutlinedTextField(
+                    value = keyword,
+                    onValueChange = vm::setSearch,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    placeholder = { Text("搜索标题") },
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = {}),
+                )
+            }
 
             if (cards.isEmpty()) {
                 EmptyState(
@@ -117,13 +120,15 @@ fun AllCardsScreen(
                 ) {
                     items(cards, key = { it.id }) { card ->
                         val tag = tags.firstOrNull { it.id == card.tagId }
-                        AllCardItem(
-                            card = card,
-                            tagName = tag?.name,
-                            tagColor = tag?.colorIndex ?: 0,
-                            onClick = { onOpenCard(card.id) },
-                            onToggleFav = { vm.toggleFavorite(card) },
-                        )
+                        ContentContainer(maxWidth = 760) {
+                            AllCardItem(
+                                card = card,
+                                tagName = tag?.name,
+                                tagColor = tag?.colorIndex ?: 0,
+                                onClick = { onOpenCard(card.id) },
+                                onToggleFav = { vm.toggleFavorite(card) },
+                            )
+                        }
                     }
                 }
             }

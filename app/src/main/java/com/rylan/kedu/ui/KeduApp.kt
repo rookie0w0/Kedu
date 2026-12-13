@@ -2,6 +2,7 @@ package com.rylan.kedu.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -50,7 +51,7 @@ enum class Dest(
 }
 
 /**
- * 根界面：根据窗口宽度切换底部导航 / 侧边导航。
+ * 根界面：手机用底部导航，平板用侧边导航。
  */
 @Composable
 fun KeduApp(
@@ -68,7 +69,10 @@ fun KeduApp(
 
     if (isWide) {
         Row(Modifier.fillMaxSize()) {
-            NavigationRail(containerColor = MaterialTheme.colorScheme.surface) {
+            NavigationRail(
+                containerColor = MaterialTheme.colorScheme.surface,
+                modifier = Modifier.fillMaxHeight(),
+            ) {
                 Dest.entries.forEach { dest ->
                     val selected = currentRoute == dest.route
                     NavigationRailItem(
@@ -85,7 +89,6 @@ fun KeduApp(
                 }
             }
             VerticalDivider()
-            Box(Modifier.width(1.dp))
             NavHost(
                 navController = navController,
                 startDestination = Dest.TODAY.route,

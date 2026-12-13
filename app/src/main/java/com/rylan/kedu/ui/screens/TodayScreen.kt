@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rylan.kedu.data.Card
 import com.rylan.kedu.ui.KeduViewModel
+import com.rylan.kedu.ui.components.ContentContainer
 import com.rylan.kedu.ui.components.EmptyState
 import com.rylan.kedu.ui.components.TagChip
 import com.rylan.kedu.ui.components.formatDate
@@ -81,47 +82,51 @@ fun TodayScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 item {
-                    Card(
-                        onClick = onStartReview,
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                        ),
-                    ) {
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 18.dp, vertical = 20.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                    ContentContainer {
+                        Card(
+                            onClick = onStartReview,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                            ),
                         ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    "开始复习",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onPrimary,
-                                )
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    "共 ${due.size} 张卡片",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f),
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 18.dp, vertical = 20.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        "开始复习",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onPrimary,
+                                    )
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        "共 ${due.size} 张卡片",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f),
+                                    )
+                                }
+                                Icon(
+                                    Icons.Filled.ChevronRight,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimary,
                                 )
                             }
-                            Icon(
-                                Icons.Filled.ChevronRight,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                            )
                         }
                     }
                 }
                 items(due, key = { it.id }) { card ->
-                    DueCardItem(
-                        card = card,
-                        tagName = tags.firstOrNull { it.id == card.tagId }?.name,
-                        tagColor = tags.firstOrNull { it.id == card.tagId }?.colorIndex ?: 0,
-                        onClick = { onOpenCard(card.id) },
-                    )
+                    ContentContainer {
+                        DueCardItem(
+                            card = card,
+                            tagName = tags.firstOrNull { it.id == card.tagId }?.name,
+                            tagColor = tags.firstOrNull { it.id == card.tagId }?.colorIndex ?: 0,
+                            onClick = { onOpenCard(card.id) },
+                        )
+                    }
                 }
             }
         }

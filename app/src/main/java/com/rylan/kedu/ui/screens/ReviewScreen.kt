@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -58,7 +60,7 @@ fun ReviewScreen(
     vm: KeduViewModel,
     onExit: () -> Unit,
 ) {
-    val due by vm.dueCards.collectAsState()
+    val dueFlow by vm.dueCards.collectAsState()
     val tags by vm.tags.collectAsState()
     val plans by vm.plans.collectAsState()
 
@@ -68,12 +70,18 @@ fun ReviewScreen(
     var finished by remember { mutableStateOf(false) }
     var answeredCount by remember { mutableIntStateOf(0) }
 
-    val totalAtStart = remember { mutableStateOf(0) }
-    LaunchedEffect(due.size) {
-        if (totalAtStart.value == 0 && due.isNotEmpty()) totalAtStart.value = due.size
+    // 复习队列在进入时快照一次。评分后 card 会立即从 dueCards 中消失，
+    // 若直接依赖实时 Flow，index 与 size 会错乱（出现过「复习 3 / 2」）。
+    var queue by remember { mutableStateOf<List<Card>>(emptyList()) }
+    var snapshotTaken by remember { mutableStateOf(false) }
+    LaunchedEffect(dueFlow) {
+        if (!snapshotTaken && dueFlow.isNotEmpty()) {
+            queue = dueFlow
+            snapshotTaken = true
+        }
     }
 
-    val current: Card? = due.getOrNull(index)
+    val current: Card? = queue.getOrNull(index)
 
     Scaffold(
         topBar = {
@@ -85,7 +93,7 @@ fun ReviewScreen(
                 },
                 title = {
                     Text(
-                        text = if (finished) "复习完成" else "复习 ${index + 1} / ${due.size}",
+                        text = if (finished) "复习完成" else "复习 ${index + 1} / ${queue.size}",
                         style = MaterialTheme.typography.titleMedium,
                     )
                 },
@@ -111,7 +119,7 @@ fun ReviewScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Text(
-                        if (due.isEmpty() && answeredCount == 0) "没有待复习的卡片" else "今天复习完了",
+                        if (queue.isEmpty() && answeredCount == 0) "没有待复习的卡片" else "今天复习完了",
                         style = MaterialTheme.typography.titleLarge,
                     )
                     if (answeredCount > 0) {
@@ -131,16 +139,23 @@ fun ReviewScreen(
         val plan = plans.firstOrNull { it.id == current.planId }
 
         Column(Modifier.fillMaxSize().padding(padding)) {
-            if (due.isNotEmpty()) {
+            if (queue.isNotEmpty()) {
                 LinearProgressIndicator(
-                    progress = { (index.toFloat()) / due.size.coerceAtLeast(1) },
+                    progress = { (index.toFloat()) / queue.size.coerceAtLeast(1) },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 )
             }
 
-            Column(
+            Box(
                 Modifier
                     .weight(1f)
+                    .fillMaxWidth(),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+            Column(
+                Modifier
+                    .widthIn(max = 760.dp)
+                    .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 16.dp),
             ) {
@@ -218,11 +233,14 @@ fun ReviewScreen(
                     }
                 }
             }
+            }
 
             HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
 
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Row(
                 Modifier
+                    .widthIn(max = 760.dp)
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -239,7 +257,7 @@ fun ReviewScreen(
                         answeredCount++
                         revealed.clear()
                         revealAll = false
-                        if (index + 1 >= due.size) finished = true else index++
+                        if (index + 1 >= queue.size) finished = true else index++
                     },
                 )
                 RatingButton(
@@ -253,7 +271,7 @@ fun ReviewScreen(
                         answeredCount++
                         revealed.clear()
                         revealAll = false
-                        if (index + 1 >= due.size) finished = true else index++
+                        if (index + 1 >= queue.size) finished = true else index++
                     },
                 )
                 RatingButton(
@@ -267,9 +285,10 @@ fun ReviewScreen(
                         answeredCount++
                         revealed.clear()
                         revealAll = false
-                        if (index + 1 >= due.size) finished = true else index++
+                        if (index + 1 >= queue.size) finished = true else index++
                     },
                 )
+            }
             }
         }
     }
