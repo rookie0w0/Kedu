@@ -131,4 +131,45 @@ class MaterialsTest {
             }
         } finally { db.close() }
     }
+
+    @Test fun upgradeExistingTagsAndBlocks() {
+        val db = Room.inMemoryDatabaseBuilder(ctx,KeduDatabase::class.java).build()
+        try {
+            runBlocking(Dispatchers.IO) {
+                val repo = KeduRepository(db,ctx.filesDir)
+                val tag = repo.createTag("已有分组", 2)
+                val card = repo.createCard("旧卡片",tag,null)
+                val text = repo.loadDetail(card)!!.blocks.single()
+                repo.updateBlock(text.copy(content="保留内容"))
+                repo.addCloze(text.id,2,4)
+                val sql = db.openHelper.writableDatabase
+                sql.execSQL("ALTER TABLE tags DROP COLUMN parentId")
+                sql.execSQL("ALTER TABLE blocks DROP COLUMN formatting")
+                KeduDatabase.MIGRATION_3_4.migrate(sql)
+                val after = repo.loadDetail(card)!!
+                assertEquals(tag,after.tag!!.id)
+                assertNull(after.tag!!.parentId)
+                assertEquals("",after.blocks.single().formatting)
+                assertEquals("保留内容",after.blocks.single().content)
+                assertEquals(2,after.clozes.single().startIndex)
+            }
+        } finally { db.close() }
+    }
+
+    @Test fun legacyJsonImport() {
+        val db = Room.inMemoryDatabaseBuilder(ctx,KeduDatabase::class.java).build()
+        try {
+            runBlocking(Dispatchers.IO) {
+                val file = File(ctx.cacheDir,"old-study.json")
+                file.writeText("""{"version":2,"plans":[],"tags":[{"id":2,"name":"考试"}],"cards":[{"id":1,"title":"复习","tagId":2,"blocks":[{"type":"IMAGE","content":"old","picture":"AQID"}]}]}""")
+                assertEquals(1,BackupManager.import(ctx,Uri.fromFile(file),db).getOrThrow())
+                val repo = KeduRepository(db,ctx.filesDir)
+                val detail = repo.loadDetail(1)!!
+                assertEquals("考试",detail.tag!!.name)
+                val name = detail.blocks.single().content.substringBefore('\n')
+                assertArrayEquals(byteArrayOf(1,2,3),File(ctx.filesDir,"pictures/$name").readBytes())
+                repo.hardDeleteCard(1)
+            }
+        } finally { db.close() }
+    }
 }
