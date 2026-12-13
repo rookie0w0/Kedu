@@ -288,13 +288,13 @@ fun MineScreen(
                 Column(Modifier.padding(horizontal = 4.dp)) {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "刻度 · v0.1.0",
+                        "刻度 · v${context.packageManager.getPackageInfo(context.packageName, 0).versionName}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.outline,
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "完全离线 · 不联网 · 数据只在你手机上",
+                        "卡片保存在此设备中 · 卸载前请手动备份",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.outline,
                     )

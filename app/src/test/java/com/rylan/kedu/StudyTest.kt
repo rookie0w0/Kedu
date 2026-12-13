@@ -111,4 +111,32 @@ class StudyTest {
         ui.onNodeWithText("设为挖空 · 2 处").performClick()
         assertEquals(listOf(0..4, 11..16), chosen)
     }
+
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    @Test fun resizeAndMoveTape() {
+        val bitmap = androidx.compose.ui.graphics.ImageBitmap(400, 300)
+        var saved = Block(id = 1, cardId = 1, type = BlockType.IMAGE, content = "photo")
+        ui.setContent { androidx.compose.foundation.layout.Column { TapePhoto(bitmap, saved, { saved = it }, false) } }
+        val photo = ui.onNodeWithContentDescription("卡片图片")
+        fun drag(x: Float, y: Float, u: Float, v: Float) = photo.performTouchInput {
+            swipe(androidx.compose.ui.geometry.Offset(width*x,height*y),
+                androidx.compose.ui.geometry.Offset(width*u,height*v), 250L)
+        }
+        fun rect() = org.json.JSONArray(saved.content.substringAfter('\n')).getJSONArray(0)
+        ui.onNodeWithText("矩形").performClick()
+        ui.waitForIdle()
+        drag(.1f,.1f,.5f,.5f)
+        ui.waitForIdle()
+        assertEquals(.5, rect().getDouble(5), .015)
+        ui.onNodeWithText("调整").performClick()
+        ui.waitForIdle()
+        drag(.5f,.5f,.7f,.7f)
+        ui.waitForIdle()
+        assertEquals(.7, rect().getDouble(5), .015)
+        ui.waitForIdle()
+        drag(.3f,.3f,.4f,.4f)
+        ui.waitForIdle()
+        assertEquals(.2, rect().getDouble(3), .015)
+        assertEquals(.8, rect().getDouble(6), .015)
+    }
 }
