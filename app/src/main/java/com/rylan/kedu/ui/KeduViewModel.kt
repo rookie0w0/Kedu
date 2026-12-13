@@ -15,10 +15,8 @@ import com.rylan.kedu.domain.Rating
 import com.rylan.kedu.domain.Scheduler
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -45,22 +43,11 @@ class KeduViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- 全部 ----------
 
-    private val _searchKeyword = MutableStateFlow("")
-    val searchKeyword = _searchKeyword.asStateFlow()
-
-    @OptIn(ExperimentalCoroutinesApi::class)
-    val allCards: StateFlow<List<Card>> = _searchKeyword
-        .flatMapLatest { kw ->
-            if (kw.isBlank()) repo.observeAllCards() else repo.searchCards(kw.trim())
-        }
+    val allCards: StateFlow<List<Card>> = repo.observeAllCards()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val totalCount: StateFlow<Int> = repo.observeTotalCount()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
-
-    fun setSearch(kw: String) {
-        _searchKeyword.value = kw
-    }
 
     // ---------- 标签 / 计划 ----------
 

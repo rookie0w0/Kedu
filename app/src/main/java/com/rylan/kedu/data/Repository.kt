@@ -30,7 +30,6 @@ class KeduRepository(private val db: KeduDatabase, private val filesDir: java.io
     // ---------- 卡片 ----------
 
     fun libraryBlocks() = blockDao.library()
-    fun libraryBlanks() = clozeDao.library()
     fun history() = reviewLogDao.history()
     fun observeAllCards(): Flow<List<Card>> = cardDao.observeAll()
 

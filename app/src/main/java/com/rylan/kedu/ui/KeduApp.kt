@@ -46,14 +46,8 @@ fun KeduApp(vm:KeduViewModel,isWide:Boolean,onOpenCard:(Long)->Unit,onCreateCard
     val tree=remember(tags){ TagTree(tags) }
     val planMap=remember(plans){ plans.associateBy { it.id } }
     val blocks by remember(vm){vm.repo.libraryBlocks()}.collectAsState(emptyList())
-    val blanks by remember(vm){vm.repo.libraryBlanks()}.collectAsState(emptyList())
     val history by remember(vm){vm.repo.history()}.collectAsState(emptyList())
-    val byCard=remember(blocks){blocks.groupBy { it.cardId }}
-    val previews=remember(byCard,blanks){
-        val mask=blanks.groupBy { it.blockId }
-        byCard.mapValues { (_,list)-> list.sortedBy { it.orderIndex }.take(10)
-            .joinToString("\n"){ excerpt(it,mask[it.id].orEmpty()) }.take(350) }
-    }
+    val byCard=remember(blocks){blocks.groupBy { it.block.cardId }}
     var filter by rememberSaveable { mutableStateOf(Criteria()) }
     val subset=remember(cards,filter,tree,planMap){cards.filter {filter.accepts(it,tree,planMap)}}
     val ids=remember(subset){subset.map {it.id}.toSet()}
@@ -73,7 +67,7 @@ fun KeduApp(vm:KeduViewModel,isWide:Boolean,onOpenCard:(Long)->Unit,onCreateCard
             searching -> subset.filter { c ->
                 val text=query.trim()
                 listOf(c.title,c.folder,tree.path(c.tagId)).any {it.contains(text,true)} ||
-                    byCard[c.id].orEmpty().any { !it.type.hasFile && it.content.contains(text,true) }
+                    byCard[c.id].orEmpty().any { !it.block.type.hasFile && it.block.content.contains(text,true) }
             }
             tab=="今日" -> today
             tab=="最近浏览" -> {
@@ -134,7 +128,7 @@ fun KeduApp(vm:KeduViewModel,isWide:Boolean,onOpenCard:(Long)->Unit,onCreateCard
                     if(!searching && tab=="今日") Button({onOpenReview(today.map {it.id}.toSet())},Modifier.padding(horizontal=16.dp).fillMaxWidth()) {
                         Text("开始复习 · ${today.size} 张")
                     }
-                    key(tab,searching) { Board(visible,previews,tree,planMap,!searching && tab=="卡片" && flags["单列布局"]!=true,isWide,open) }
+                    key(tab,searching) { Board(visible,byCard,tree,planMap,!searching && tab=="卡片" && flags["单列布局"]!=true,isWide,open) }
                 }
             }
         }

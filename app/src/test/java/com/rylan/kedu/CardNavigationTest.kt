@@ -52,4 +52,25 @@ class CardNavigationTest {
         ui.onNodeWithContentDescription("关闭搜索").performClick()
         ui.onNodeWithContentDescription("上个月").assertIsDisplayed()
     }
+
+    @Test fun markThenFilter() {
+        val vm = KeduViewModel(ui.activity.application)
+        runBlocking(Dispatchers.IO) {
+            vm.repo.createCard("基础卡", null, 0)
+            vm.repo.createCard("重点卡", null, 0)
+        }
+        ui.waitUntil(5000) { ui.onAllNodesWithText("重点卡").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText("重点卡").performClick()
+        ui.waitUntil(5000) { ui.onAllNodesWithContentDescription("卡片信息").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithContentDescription("卡片信息").performClick()
+        ui.onNodeWithText("蓝色").performClick()
+        ui.onNodeWithText("保存").performClick()
+        ui.onNodeWithContentDescription("关闭卡片").performClick()
+        ui.waitUntil(5000) { ui.onAllNodesWithContentDescription("蓝色").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithContentDescription("过滤条件").performClick()
+        ui.onNodeWithText("蓝色").performClick()
+        ui.onNodeWithText("应用筛选").performClick()
+        ui.onNodeWithText("重点卡").assertIsDisplayed()
+        ui.onNodeWithText("基础卡").assertDoesNotExist()
+    }
 }

@@ -139,4 +139,26 @@ class StudyTest {
         assertEquals(.2, rect().getDouble(3), .015)
         assertEquals(.8, rect().getDouble(6), .015)
     }
+
+    @Test fun favoriteMigrationAndViewSeparation() = database { db, repo ->
+        val sql=db.openHelper.writableDatabase
+        sql.execSQL("ALTER TABLE cards RENAME TO old_cards")
+        sql.execSQL("CREATE TABLE cards(id INTEGER PRIMARY KEY,isFavorite INTEGER)")
+        sql.execSQL("INSERT INTO cards VALUES(1,1),(2,0)")
+        sql.execSQL("ALTER TABLE review_logs RENAME TO old_logs")
+        sql.execSQL("CREATE TABLE review_logs(id INTEGER PRIMARY KEY,cardId INTEGER,rating TEXT,dayKey INTEGER,reviewedAt INTEGER)")
+        sql.execSQL("INSERT INTO review_logs VALUES(1,1,'GOOD',20261210,1)")
+        KeduDatabase.MIGRATION_4_5.migrate(sql)
+        sql.query("SELECT mark,folder,completed FROM cards ORDER BY id").use {
+            assertTrue(it.moveToFirst())
+            assertEquals(5,it.getInt(0))
+            assertEquals("",it.getString(1))
+            assertEquals(0,it.getInt(2))
+            assertTrue(it.moveToNext())
+            assertEquals(0,it.getInt(0))
+        }
+        repo.logReview(1,"VIEW")
+        assertEquals(2,repo.history().first().size)
+        assertEquals(1,repo.daily().first().single().times)
+    }
 }

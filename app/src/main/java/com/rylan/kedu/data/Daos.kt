@@ -101,10 +101,16 @@ interface CardDao {
     suspend fun insertAll(cards: List<Card>)
 }
 
+data class LibraryBlock(
+    @androidx.room.Embedded val block: Block,
+    @androidx.room.Relation(parentColumn = "id", entityColumn = "blockId") val masks: List<Cloze>
+)
+
 @Dao
 interface BlockDao {
+    @Transaction
     @Query("SELECT * FROM blocks WHERE cardId IN (SELECT id FROM cards WHERE isDeleted = 0) ORDER BY orderIndex, id")
-    fun library(): Flow<List<Block>>
+    fun library(): Flow<List<LibraryBlock>>
 
     @Query("SELECT content FROM blocks WHERE type IN ('IMAGE','PDF','ATTACHMENT','SCAN')")
     suspend fun pictures(): List<String>
@@ -140,8 +146,6 @@ interface BlockDao {
 
 @Dao
 interface ClozeDao {
-    @Query("SELECT * FROM clozes ORDER BY startIndex")
-    fun library(): Flow<List<Cloze>>
 
 
     @Query("SELECT * FROM clozes WHERE blockId = :blockId ORDER BY startIndex ASC")

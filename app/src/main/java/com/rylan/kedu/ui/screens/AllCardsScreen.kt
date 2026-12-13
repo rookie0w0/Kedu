@@ -18,7 +18,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.rylan.kedu.data.*
 import com.rylan.kedu.data.Card
 import com.rylan.kedu.domain.*
-import java.time.*
+import com.rylan.kedu.ui.components.decorate
+import androidx.compose.ui.text.buildAnnotatedString
 
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.material.icons.filled.Favorite
@@ -102,7 +103,7 @@ fun Filters(current:Criteria,cards:List<Card>,tree:TagTree,apply:(Criteria)->Uni
 }
 
 @Composable
-fun Board(cards:List<Card>, previews:Map<Long,String>, tree:TagTree, plans:Map<Long,Plan>,
+fun Board(cards:List<Card>, previews:Map<Long,List<LibraryBlock>>, tree:TagTree, plans:Map<Long,Plan>,
           grid:Boolean, wide:Boolean, open:(Long)->Unit) {
     LazyVerticalGrid(if(!grid) GridCells.Fixed(1) else if(wide) GridCells.Adaptive(190.dp) else GridCells.Fixed(2),
         contentPadding=PaddingValues(16.dp,8.dp,16.dp,112.dp),
@@ -115,7 +116,23 @@ fun Board(cards:List<Card>, previews:Map<Long,String>, tree:TagTree, plans:Map<L
                         if(c.mark in 1..7) Icon(Icons.Filled.Favorite,hearts[c.mark],Modifier.size(17.dp),inks[c.mark])
                     }
                     if(grid) HorizontalDivider(Modifier.padding(vertical=8.dp))
-                    Text(previews[c.id].orEmpty(),if(grid) Modifier.weight(1f) else Modifier,
+                    val accent=MaterialTheme.colorScheme.primary
+                    val source=previews[c.id]
+                    val summary=remember(source,accent) {
+                        buildAnnotatedString {
+                            for ((block,masks) in source.orEmpty()) {
+                                val text=excerpt(block,masks).take(320)
+                                if(text.isBlank()) continue
+                                if(length>0) append("\n")
+                                append(buildAnnotatedString {
+                                    append(text)
+                                    decorate(text,block.formatting,block.type==BlockType.CODE,accent)
+                                })
+                                if(length>=320) break
+                            }
+                        }
+                    }
+                    Text(summary,if(grid) Modifier.weight(1f) else Modifier,
                         style=MaterialTheme.typography.bodySmall,maxLines=if(grid) 7 else 1,overflow=TextOverflow.Ellipsis)
                     val meta=listOf(c.folder,tree.path(c.tagId)).filter(String::isNotBlank).joinToString(" / ")
                     if(meta.isNotEmpty()) Text("# $meta",maxLines=1,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary)
