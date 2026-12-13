@@ -64,6 +64,13 @@ import com.rylan.kedu.ui.Glass
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.*
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 
 private class SelectionActions(val id:Long, val format:(Format)->Unit, val blank:(()->Unit)?)
 private val LocalActions = compositionLocalOf<MutableState<SelectionActions?>> { error("No editor") }
@@ -108,6 +115,13 @@ fun CardEditorScreen(
         }
     }
 
+    var shortcuts by remember { mutableStateOf(false) }
+    if (shortcuts) AlertDialog(
+        onDismissRequest = { shortcuts = false },
+        title = { Text("外接键盘快捷键") },
+        text = { Text("Ctrl + S    保存并退出\nCtrl + Enter    追加文本块\n\n选中文字后\nCtrl + B    粗体\nCtrl + I    斜体\nCtrl + U    下划线") },
+        confirmButton = { TextButton({ shortcuts = false }) { Text("知道了") } }
+    )
     var info by remember { mutableStateOf(false) }
     if(info) card?.let { c ->
         CardInfo(c.copy(title=title),plans,{ info=false }) { card=it; vm.updateCard(it) }
@@ -123,144 +137,172 @@ fun CardEditorScreen(
     var expanded by rememberSaveable { mutableStateOf(true) }
     var scratch by rememberSaveable { mutableStateOf(false) }
     val session = remember(cardId) { ScratchSession() }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-    val tablet = maxWidth >= 760.dp
-    val split = tablet && expanded
-    CompositionLocalProvider(LocalActions provides actions) {
-    Scaffold(
-        topBar = {
-            Row(Modifier.statusBarsPadding().fillMaxWidth().padding(6.dp),verticalAlignment=Alignment.CenterVertically) {
-                IconButton({finish()}) {Icon(Icons.Outlined.Close,"返回")}
-                IconButton({info=true}) {
-                    val mark=card?.mark ?: 0
-                    Icon(if(mark==0) Icons.Outlined.FavoriteBorder else Icons.Outlined.Favorite,"标记",tint=inks.getOrElse(mark){inks[0]})
-                }
-                Text("编辑卡片",Modifier.weight(1f),maxLines=1,style=MaterialTheme.typography.titleSmall)
-                if (tablet) {
-                    TextButton({ expanded = !expanded }) {
-                        Icon(Icons.Outlined.VerticalSplit, null)
-                        Text(if (split) " 专注编辑" else " 打开侧栏")
-                    }
-                }
-                androidx.compose.foundation.layout.Box {
-                    IconButton({menuOpen=true}) {Icon(Icons.Outlined.MoreHoriz,"更多")}
-                    DropdownMenu(menuOpen,{menuOpen=false}) {
-                        DropdownMenuItem({Text("删除卡片")},{
-                            menuOpen=false
-                            scope.launch { vm.repo.softDeleteCard(cardId); onBack() }
-                        })
-                    }
-                }
-                IconButton({info=true}) { Icon(Icons.Outlined.Info,"卡片信息") }
-                androidx.compose.material3.FilledIconButton({finish()}) {Icon(Icons.Outlined.Check,"完成编辑")}
-            }
-        },
-        bottomBar = {
-            Box(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(8.dp),contentAlignment=Alignment.Center) {
-                Glass(Modifier.widthIn(max = 760.dp)) {
-                    val selected=actions.value
-                    if(selected!=null) {
-                        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
-                            selected.blank?.let { TextButton(it){Text("挖空")} }
-                            Format.entries.forEach { f -> TextButton({ selected.format(f) }){Text(f.label)} }
-                        }
-                        IconButton({actions.value=null}) {Icon(Icons.Outlined.Close,"收起排版")}
-                    } else {
-                        IconButton({showBlocks=true}) {Icon(Icons.Outlined.Add,"添加块")}
-                        IconButton({append(BlockType.TEXT)}) {Icon(Icons.Outlined.PostAdd,"文本")}
-                        IconButton({append(BlockType.IMAGE)}) {Icon(Icons.Outlined.Image,"图片与胶带")}
-                        IconButton({append(BlockType.DIVIDER)}) {Icon(Icons.Outlined.HorizontalRule,"分隔线")}
-                        if (tablet || typing) {
-                            IconButton({append(BlockType.FLIP)}) {Icon(Icons.Outlined.SwapHoriz,"翻面问答")}
-                        }
-                        if (tablet) {
-                            IconButton({append(BlockType.MATH)}) {Icon(Icons.Outlined.Functions,"公式")}
-                            IconButton({append(BlockType.CODE)}) {Icon(Icons.Outlined.Code,"代码")}
-                            IconButton({append(BlockType.PDF)}) {Icon(Icons.Outlined.PictureAsPdf,"PDF 文档")}
-                            IconButton({append(BlockType.SCAN)}) {Icon(Icons.Outlined.DocumentScanner,"文档扫描")}
-                            IconButton({append(BlockType.ATTACHMENT)}) {Icon(Icons.Outlined.AttachFile,"文件附件")}
-                        }
-                        if(typing) {
-                            IconButton({keyboard?.hide()}) {Icon(Icons.Outlined.KeyboardHide,"收起键盘")}
-                        }
-                    }
-                }
-            }
+    var fraction by rememberSaveable { mutableFloatStateOf(.52f) }
+    BoxWithConstraints(Modifier.fillMaxSize().onPreviewKeyEvent { event ->
+        if (event.type != KeyEventType.KeyDown || !event.isCtrlPressed || event.isAltPressed) false
+        else when (event.key) {
+            Key.S -> { finish(); true }
+            Key.Enter -> { append(BlockType.TEXT); true }
+            Key.B -> actions.value?.let { it.format(Format.Bold); true } ?: false
+            Key.I -> actions.value?.let { it.format(Format.Italic); true } ?: false
+            Key.U -> actions.value?.let { it.format(Format.Underline); true } ?: false
+            else -> false
         }
-    ) { padding ->
-        Row(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)
-            .padding(horizontal = if (tablet) 20.dp else 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally)) {
-        Column(
-            Modifier.weight(if (scratch && split) .95f else 1.15f, fill = split)
-                .widthIn(max = if (split) 960.dp else 760.dp)
-                .fillMaxSize().verticalScroll(scroll).padding(vertical = 8.dp),
-        ) {
-            OutlinedTextField(
-                value = title,
-                onValueChange = {
-                    title = it
-                    card?.let { c -> vm.updateCard(c.copy(title = it)) }
-                },
-                placeholder = { Text("卡片标题") },
-                textStyle = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            if (tags.isNotEmpty()) {
-                var choosing by remember { mutableStateOf(false) }
-                androidx.compose.foundation.layout.Box {
-                    TextButton({ choosing = true }) { Text("标签 · " + tree.path(card?.tagId).ifBlank { "未分类" }) }
-                    DropdownMenu(choosing, { choosing = false }) {
-                        (listOf<Long?>(null) + tree.ordered.map { it.id }).forEach { id ->
-                            DropdownMenuItem(text = { Text(tree.path(id).ifBlank { "未分类" }) }, onClick = {
-                                choosing = false
-                                card?.copy(title = title, tagId = id)?.let { card = it; vm.updateCard(it) }
+    }) {
+        val paneWidth = (maxWidth - 68.dp).value.coerceAtLeast(1f)
+        val pixels = with(androidx.compose.ui.platform.LocalDensity.current) { paneWidth.dp.toPx() }
+        val minShare = (330f / paneWidth).coerceIn(.30f, .50f)
+        val share = fraction.coerceIn(minShare, 1f - minShare)
+        val tablet = maxWidth >= 760.dp
+        val split = tablet && expanded
+        CompositionLocalProvider(LocalActions provides actions) {
+        Scaffold(
+            topBar = {
+                Row(Modifier.statusBarsPadding().fillMaxWidth().padding(6.dp),verticalAlignment=Alignment.CenterVertically) {
+                    IconButton({finish()}) {Icon(Icons.Outlined.Close,"返回")}
+                    IconButton({info=true}) {
+                        val mark=card?.mark ?: 0
+                        Icon(if(mark==0) Icons.Outlined.FavoriteBorder else Icons.Outlined.Favorite,"标记",tint=inks.getOrElse(mark){inks[0]})
+                    }
+                    Text("编辑卡片",Modifier.weight(1f),maxLines=1,style=MaterialTheme.typography.titleSmall)
+                    if (tablet) {
+                        TextButton({ expanded = !expanded }) {
+                            Icon(Icons.Outlined.VerticalSplit, null)
+                            Spacer(Modifier.width(4.dp))
+                            Text(if (split) "专注编辑" else "打开侧栏")
+                        }
+                    }
+                    androidx.compose.foundation.layout.Box {
+                        IconButton({menuOpen=true}) {Icon(Icons.Outlined.MoreHoriz,"更多")}
+                        DropdownMenu(menuOpen,{menuOpen=false}) {
+                            DropdownMenuItem({Text("键盘快捷键")},{ menuOpen=false; shortcuts=true })
+                            DropdownMenuItem({Text("删除卡片")},{
+                                menuOpen=false
+                                scope.launch { vm.repo.softDeleteCard(cardId); onBack() }
                             })
                         }
                     }
+                    IconButton({info=true}) { Icon(Icons.Outlined.Info,"卡片信息") }
+                    androidx.compose.material3.FilledIconButton({finish()}) {Icon(Icons.Outlined.Check,"完成编辑")}
+                }
+            },
+            bottomBar = {
+                Box(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(8.dp),contentAlignment=Alignment.Center) {
+                    Glass(Modifier.widthIn(max = 760.dp)) {
+                        val selected=actions.value
+                        if(selected!=null) {
+                            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
+                                selected.blank?.let { TextButton(it){Text("挖空")} }
+                                Format.entries.forEach { f -> TextButton({ selected.format(f) }){Text(f.label)} }
+                            }
+                            IconButton({actions.value=null}) {Icon(Icons.Outlined.Close,"收起排版")}
+                        } else {
+                            IconButton({showBlocks=true}) {Icon(Icons.Outlined.Add,"添加块")}
+                            IconButton({append(BlockType.TEXT)}) {Icon(Icons.Outlined.PostAdd,"文本")}
+                            IconButton({append(BlockType.IMAGE)}) {Icon(Icons.Outlined.Image,"图片与胶带")}
+                            IconButton({append(BlockType.DIVIDER)}) {Icon(Icons.Outlined.HorizontalRule,"分隔线")}
+                            if (tablet || typing) {
+                                IconButton({append(BlockType.FLIP)}) {Icon(Icons.Outlined.SwapHoriz,"翻面问答")}
+                            }
+                            if (tablet) {
+                                IconButton({append(BlockType.MATH)}) {Icon(Icons.Outlined.Functions,"公式")}
+                                IconButton({append(BlockType.CODE)}) {Icon(Icons.Outlined.Code,"代码")}
+                                IconButton({append(BlockType.PDF)}) {Icon(Icons.Outlined.PictureAsPdf,"PDF 文档")}
+                                IconButton({append(BlockType.SCAN)}) {Icon(Icons.Outlined.DocumentScanner,"文档扫描")}
+                                IconButton({append(BlockType.ATTACHMENT)}) {Icon(Icons.Outlined.AttachFile,"文件附件")}
+                            }
+                            if(typing) {
+                                IconButton({keyboard?.hide()}) {Icon(Icons.Outlined.KeyboardHide,"收起键盘")}
+                            }
+                        }
+                    }
                 }
             }
-            Spacer(Modifier.height(16.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
-            Spacer(Modifier.height(8.dp))
-
-            blocks.forEach { block -> androidx.compose.runtime.key(block.id) {
-                BlockEditor(
-                    block = block,
-                    clozes = clozes.filter { it.blockId == block.id },
-                    onUpdate = { vm.updateBlock(it) },
-                    insertPage = { vm.insertPage(cardId, it) },
-                    onDelete = { vm.deleteBlock(block.id) },
-                    onAddCloze = { s, e -> vm.addCloze(block.id, s, e) },
-                    onClearClozes = { vm.clearClozes(block.id) },
-                )
-                Spacer(Modifier.height(8.dp))
-            } }
-
-            if (showBlocks) {
-                BlockTypePicker(
-                    onPick = { type ->
-                        append(type)
-                        showBlocks = false
+        ) { padding ->
+            Row(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)
+                .padding(horizontal = if (tablet) 20.dp else 12.dp),
+                horizontalArrangement = Arrangement.Center) {
+            Column(
+                Modifier.weight(share, fill = split)
+                    .widthIn(max = if (split) 960.dp else 760.dp)
+                    .fillMaxSize().verticalScroll(scroll).padding(vertical = 8.dp),
+            ) {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = {
+                        title = it
+                        card?.let { c -> vm.updateCard(c.copy(title = it)) }
                     },
-                    onDismiss = { showBlocks = false },
+                    placeholder = { Text("卡片标题") },
+                    textStyle = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.fillMaxWidth(),
                 )
-            }
 
-            Spacer(Modifier.height(36.dp))
-        }
-        if (split) EditorPane(Modifier.weight(1f).fillMaxHeight(), title, blocks, clozes, session, scratch,
-            onChange = { writing ->
-                scratch = writing
-                if (writing) {
-                    focus.clearFocus()
-                    keyboard?.hide()
+                if (tags.isNotEmpty()) {
+                    var choosing by remember { mutableStateOf(false) }
+                    androidx.compose.foundation.layout.Box {
+                        TextButton({ choosing = true }) { Text("标签 · " + tree.path(card?.tagId).ifBlank { "未分类" }) }
+                        DropdownMenu(choosing, { choosing = false }) {
+                            (listOf<Long?>(null) + tree.ordered.map { it.id }).forEach { id ->
+                                DropdownMenuItem(text = { Text(tree.path(id).ifBlank { "未分类" }) }, onClick = {
+                                    choosing = false
+                                    card?.copy(title = title, tagId = id)?.let { card = it; vm.updateCard(it) }
+                                })
+                            }
+                        }
+                    }
                 }
-            }, close = { expanded = false })
-        }
-        }
-        }
+                Spacer(Modifier.height(16.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                Spacer(Modifier.height(8.dp))
+
+                blocks.forEach { block -> androidx.compose.runtime.key(block.id) {
+                    BlockEditor(
+                        block = block,
+                        clozes = clozes.filter { it.blockId == block.id },
+                        onUpdate = { vm.updateBlock(it) },
+                        insertPage = { vm.insertPage(cardId, it) },
+                        onDelete = { vm.deleteBlock(block.id) },
+                        onAddCloze = { s, e -> vm.addCloze(block.id, s, e) },
+                        onClearClozes = { vm.clearClozes(block.id) },
+                    )
+                    Spacer(Modifier.height(8.dp))
+                } }
+
+                if (showBlocks) {
+                    BlockTypePicker(
+                        onPick = { type ->
+                            append(type)
+                            showBlocks = false
+                        },
+                        onDismiss = { showBlocks = false },
+                    )
+                }
+
+                Spacer(Modifier.height(36.dp))
+            }
+            if (split) Box(
+                Modifier.width(28.dp).fillMaxHeight().semantics { contentDescription = "调整分栏宽度" }
+                    .draggable(rememberDraggableState { dx ->
+                        fraction = (fraction.coerceIn(minShare, 1f - minShare) + dx / pixels)
+                            .coerceIn(minShare, 1f - minShare)
+                    }, Orientation.Horizontal)
+                    .clickable(onClickLabel = "均分两栏") { fraction = .5f },
+                contentAlignment = Alignment.Center
+            ) {
+                Box(Modifier.width(4.dp).height(48.dp).background(MaterialTheme.colorScheme.outlineVariant, CircleShape))
+            }
+            if (split) EditorPane(Modifier.weight(1f - share).fillMaxHeight(), title, blocks, clozes, session, scratch,
+                onChange = { writing ->
+                    scratch = writing
+                    if (writing) {
+                        focus.clearFocus()
+                        keyboard?.hide()
+                    }
+                }, close = { expanded = false })
+            }
+            }
+            }
     }
 }
 

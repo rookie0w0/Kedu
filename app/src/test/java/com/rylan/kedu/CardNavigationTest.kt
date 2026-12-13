@@ -94,11 +94,16 @@ class CardNavigationTest {
         ui.onNodeWithText("全部盖回").assertIsDisplayed()
         ui.onNodeWithText("手写草稿").performClick()
         val paper=ui.onNodeWithContentDescription("草稿纸")
+        val before = paper.fetchSemanticsNode().boundsInRoot.width
+        ui.onNodeWithContentDescription("调整分栏宽度").performTouchInput {
+            swipe(center,center.copy(x=center.x - 120f))
+        }
+        Assert.assertTrue(paper.fetchSemanticsNode().boundsInRoot.width > before)
         paper.assertIsDisplayed().performTouchInput { swipe(centerLeft,centerRight) }
         paper.assert(hasStateDescription("1 笔"))
         ui.onNodeWithText("收起").performClick()
         paper.assertDoesNotExist()
-        ui.onNodeWithText(" 打开侧栏").performClick()
+        ui.onNodeWithText("打开侧栏").performClick()
         paper.assert(hasStateDescription("1 笔"))
         ui.onNodeWithText("实时预览").performClick()
         ui.onNodeWithContentDescription("公式").assertIsDisplayed()
