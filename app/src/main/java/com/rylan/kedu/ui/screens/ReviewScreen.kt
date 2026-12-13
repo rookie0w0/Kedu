@@ -198,14 +198,7 @@ fun ReviewScreen(
                             )
                         }
 
-                        BlockType.IMAGE -> {
-                            Text(
-                                "[图片] ${block.content}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.outline,
-                            )
-                            Spacer(Modifier.height(12.dp))
-                        }
+                        BlockType.IMAGE -> PictureBlock(block, revealAll = revealAll)
 
                         else -> {
                             val bClozes = clozes.value.filter { it.blockId == block.id }

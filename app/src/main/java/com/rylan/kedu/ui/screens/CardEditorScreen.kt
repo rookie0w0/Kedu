@@ -203,23 +203,7 @@ private fun BlockEditor(
             }
         }
 
-        BlockType.IMAGE -> {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .padding(16.dp),
-            ) {
-                Text("图片块", style = MaterialTheme.typography.bodySmall)
-                Text(
-                    text = block.content.ifBlank { "（尚未选择图片）" },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.outline,
-                )
-                Spacer(Modifier.height(6.dp))
-                TextButton(onClick = onDelete) { Text("删除此块") }
-            }
-        }
+        BlockType.IMAGE -> PictureBlock(block, onUpdate, onDelete)
 
         else -> {
             TextBlockEditor(
@@ -344,6 +328,7 @@ private fun BlockTypePicker(
             Column {
                 listOf(
                     BlockType.TEXT to "文本",
+                    BlockType.IMAGE to "图片与胶带",
                     BlockType.CODE to "代码",
                     BlockType.MATH to "公式",
                     BlockType.DIVIDER to "分隔线",
