@@ -177,7 +177,7 @@ fun MineScreen(
                     ) {
                         StatItem("总卡片", "$total", Modifier.weight(1f))
                         StatItem("待复习", "$due", Modifier.weight(1f))
-                        StatItem("计划", "${plans.size}", Modifier.weight(1f))
+                        StatItem("自建计划", "${plans.count { !it.isTemplate }}", Modifier.weight(1f))
                     }
                 }
             }
@@ -187,7 +187,7 @@ fun MineScreen(
                     SettingRow(
                         icon = Icons.Outlined.Schedule,
                         title = "复习计划",
-                        subtitle = "调整遗忘曲线的时间间隔",
+                        subtitle = "${plans.count { it.isTemplate }} 个内置模板 · 另可自定义复习间隔",
                         onClick = onOpenPlans,
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)

@@ -37,6 +37,8 @@ object BackupManager {
                                 put("name", p.name)
                                 put("intervals", p.intervals)
                                 put("isDefault", p.isDefault)
+                                put("isTemplate", p.isTemplate)
+                                put("paused", p.paused)
                                 put("createdAt", p.createdAt)
                             })
                         }
@@ -126,6 +128,13 @@ object BackupManager {
                                 name = o.getString("name"),
                                 intervals = o.optString("intervals", "1,2,4,7,15,30"),
                                 isDefault = o.optBoolean("isDefault", false),
+                                isTemplate = o.optBoolean("isTemplate", when (o.getLong("id")) {
+                                    1L -> o.getString("name") == "标准曲线"
+                                    2L -> o.getString("name") == "密集记忆"
+                                    3L -> o.getString("name") == "长期巩固"
+                                    else -> false
+                                }),
+                                paused = o.optBoolean("paused"),
                                 createdAt = o.optLong("createdAt", System.currentTimeMillis()),
                             ),
                         ),

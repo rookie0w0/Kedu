@@ -20,7 +20,7 @@ class Converters {
 
 @Database(
     entities = [Card::class, Block::class, Cloze::class, Tag::class, Plan::class, ReviewLog::class],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -61,6 +61,17 @@ abstract class KeduDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE plans ADD COLUMN isTemplate INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE plans ADD COLUMN paused INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("""UPDATE plans SET isTemplate = 1 WHERE
+                    (id = 1 AND name = '标准曲线' AND intervals = '1,2,4,7,15,30') OR
+                    (id = 2 AND name = '密集记忆' AND intervals = '1,2,3,5,8,13,21') OR
+                    (id = 3 AND name = '长期巩固' AND intervals = '2,7,15,30,60,120')""")
+            }
+        }
+
         fun get(context: Context): KeduDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -68,7 +79,7 @@ abstract class KeduDatabase : RoomDatabase() {
                     KeduDatabase::class.java,
                     "kedu.db",
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .addCallback(SeedCallback)
                     .build()
                     .also { INSTANCE = it }
@@ -80,16 +91,16 @@ abstract class KeduDatabase : RoomDatabase() {
                 super.onCreate(db)
                 val now = System.currentTimeMillis()
                 db.execSQL(
-                    "INSERT INTO plans (name, intervals, isDefault, createdAt) " +
-                        "VALUES ('标准曲线', '1,2,4,7,15,30', 1, $now)",
+                    "INSERT INTO plans (name, intervals, isDefault, createdAt, isTemplate) " +
+                        "VALUES ('标准曲线', '1,2,4,7,15,30', 1, $now, 1)",
                 )
                 db.execSQL(
-                    "INSERT INTO plans (name, intervals, isDefault, createdAt) " +
-                        "VALUES ('密集记忆', '1,2,3,5,8,13,21', 0, $now)",
+                    "INSERT INTO plans (name, intervals, isDefault, createdAt, isTemplate) " +
+                        "VALUES ('密集记忆', '1,2,3,5,8,13,21', 0, $now, 1)",
                 )
                 db.execSQL(
-                    "INSERT INTO plans (name, intervals, isDefault, createdAt) " +
-                        "VALUES ('长期巩固', '2,7,15,30,60,120', 0, $now)",
+                    "INSERT INTO plans (name, intervals, isDefault, createdAt, isTemplate) " +
+                        "VALUES ('长期巩固', '2,7,15,30,60,120', 0, $now, 1)",
                 )
             }
         }

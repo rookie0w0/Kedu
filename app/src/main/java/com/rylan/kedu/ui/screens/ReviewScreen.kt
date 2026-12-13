@@ -1,5 +1,6 @@
 package com.rylan.kedu.ui.screens
 
+import com.rylan.kedu.domain.steps
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -173,7 +174,7 @@ fun ReviewScreen(
                     if (tag != null) TagChip(name = tag.name, colorIndex = tag.colorIndex)
                     plan?.let {
                         Text(
-                            "第 ${current.currentStage + 1} 档 / 共 ${it.intervalList.size} 档",
+                            "第 ${current.currentStage + 1} 档 / 共 ${it.steps.size} 档",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.outline,
                         )
@@ -244,7 +245,7 @@ fun ReviewScreen(
                 val planObj: Plan? = plan
                 RatingButton(
                     label = "忘记",
-                    hint = Scheduler.schedule(current, planObj, Rating.AGAIN).intervalDays,
+                    hint = Scheduler.schedule(current, planObj, Rating.AGAIN).intervalMinutes,
                     modifier = Modifier.weight(1f),
                     container = MaterialTheme.colorScheme.errorContainer,
                     content = MaterialTheme.colorScheme.onErrorContainer,
@@ -258,7 +259,7 @@ fun ReviewScreen(
                 )
                 RatingButton(
                     label = "模糊",
-                    hint = Scheduler.schedule(current, planObj, Rating.HARD).intervalDays,
+                    hint = Scheduler.schedule(current, planObj, Rating.HARD).intervalMinutes,
                     modifier = Modifier.weight(1f),
                     container = MaterialTheme.colorScheme.surfaceVariant,
                     content = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -272,7 +273,7 @@ fun ReviewScreen(
                 )
                 RatingButton(
                     label = "记得",
-                    hint = Scheduler.schedule(current, planObj, Rating.GOOD).intervalDays,
+                    hint = Scheduler.schedule(current, planObj, Rating.GOOD).intervalMinutes,
                     modifier = Modifier.weight(1f),
                     container = MaterialTheme.colorScheme.primary,
                     content = MaterialTheme.colorScheme.onPrimary,
@@ -307,7 +308,7 @@ private fun RatingButton(
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(label, style = MaterialTheme.typography.titleMedium)
             Text(
-                formatInterval(hint),
+                com.rylan.kedu.domain.durationLabel(hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = content.copy(alpha = 0.75f),
             )

@@ -1,5 +1,6 @@
 package com.rylan.kedu.ui.screens
 
+import com.rylan.kedu.domain.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -46,6 +47,8 @@ fun PlansScreen(vm: KeduViewModel, onBack: () -> Unit) {
     val plans by vm.plans.collectAsState()
     var showAdd by remember { mutableStateOf(false) }
 
+    var expanded by remember { mutableStateOf<Long?>(null) }
+    androidx.activity.compose.BackHandler(onBack = onBack)
     Scaffold(
         topBar = {
             TopAppBar(
@@ -72,53 +75,37 @@ fun PlansScreen(vm: KeduViewModel, onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item {
-                Text(
-                    "计划定义了每隔几天复习一次。数字是「距今天数」，例如 1,2,4,7 表示第 1、2、4、7 天各复习一次。",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 8.dp),
-                )
+                Text("自建计划", style = MaterialTheme.typography.titleMedium)
+                if (plans.none { !it.isTemplate }) Text("还没有自建计划。点右上角 ＋ 自定义，或直接使用内置模板。",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            items(plans, key = { it.id }) { plan ->
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (plan.isDefault) MaterialTheme.colorScheme.primaryContainer
-                        else MaterialTheme.colorScheme.surface,
-                    ),
-                ) {
-                    Column(Modifier.padding(16.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                plan.name,
-                                style = MaterialTheme.typography.titleMedium,
-                                modifier = Modifier.weight(1f),
-                            )
-                            if (plan.isDefault) {
-                                Text(
-                                    "默认",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
-                            }
-                        }
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            "间隔：${plan.intervals} 天",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        if (!plan.isDefault) {
-                            Row {
-                                TextButton(onClick = { vm.setDefaultPlan(plan.id) }) {
-                                    Text("设为默认", style = MaterialTheme.typography.bodySmall)
+            listOf(false, true).forEach { template ->
+                if (template) item { Text("内置模板", style = MaterialTheme.typography.titleMedium) }
+                items(plans.filter { it.isTemplate == template }, key = { it.id }) { plan ->
+                    val open = expanded == plan.id
+                    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                        Column(Modifier.padding(16.dp)) {
+                            Row(Modifier.fillMaxWidth().clickable { expanded = if (open) null else plan.id },
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(plan.name + if (plan.isDefault) "  ·  默认" else "", style = MaterialTheme.typography.titleMedium)
+                                    Text(if (plan.paused) "已暂停提醒" else plan.steps.joinToString("  ›  ") { durationLabel(it) },
+                                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                                 }
-                                TextButton(onClick = { vm.deletePlan(plan.id) }) {
-                                    Text(
-                                        "删除",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.error,
-                                    )
+                                Text(if (open) "收起" else "详情", color = MaterialTheme.colorScheme.primary)
+                            }
+                            if (open) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("暂停此计划下的复习", Modifier.weight(1f))
+                                    androidx.compose.material3.Switch(plan.paused, { vm.updatePlan(plan.copy(paused = it)) })
+                                }
+                                plan.steps.forEachIndexed { i, minutes ->
+                                    Text("●   第 ${i + 1} 次     ${if (i == 0) "新建" else "上次复习"}后 ${durationLabel(minutes)}",
+                                        Modifier.padding(vertical = 6.dp), style = MaterialTheme.typography.bodyMedium)
+                                }
+                                if (!plan.isDefault) Row {
+                                    TextButton({ vm.setDefaultPlan(plan.id) }) { Text("设为默认") }
+                                    if (!template) TextButton({ vm.deletePlan(plan.id) }) { Text("删除计划") }
                                 }
                             }
                         }
@@ -163,13 +150,13 @@ private fun AddPlanDialog(
                 OutlinedTextField(
                     value = intervals,
                     onValueChange = { intervals = it },
-                    label = { Text("间隔天数") },
+                    label = { Text("每次复习的间隔") },
                     placeholder = { Text("1,2,4,7,15,30") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Text(
-                    "用逗号分隔，数字需大于 0",
+                    "例如 30分钟,12小时,1,2,4。纯数字按天计算，间隔从上次复习起算。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.outline,
                 )
@@ -178,7 +165,7 @@ private fun AddPlanDialog(
         confirmButton = {
             TextButton(
                 onClick = { onConfirm(name, intervals) },
-                enabled = name.isNotBlank() && intervals.any { it.isDigit() },
+                enabled = name.isNotBlank() && parseMinutes(intervals) != null,
             ) { Text("创建") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },

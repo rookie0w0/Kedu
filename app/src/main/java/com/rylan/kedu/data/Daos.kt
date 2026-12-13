@@ -21,6 +21,7 @@ interface CardDao {
         """
         SELECT * FROM cards
         WHERE isDeleted = 0 AND nextReviewAt IS NOT NULL AND nextReviewAt <= :now
+        AND NOT EXISTS (SELECT 1 FROM plans p WHERE p.id = cards.planId AND p.paused = 1)
         ORDER BY nextReviewAt ASC
         """,
     )
@@ -42,6 +43,7 @@ interface CardDao {
         """
         SELECT COUNT(*) FROM cards
         WHERE isDeleted = 0 AND nextReviewAt IS NOT NULL AND nextReviewAt <= :now
+        AND NOT EXISTS (SELECT 1 FROM plans p WHERE p.id = cards.planId AND p.paused = 1)
         """,
     )
     fun observeDueCount(now: Long): Flow<Int>
@@ -51,6 +53,7 @@ interface CardDao {
         """
         SELECT COUNT(*) FROM cards
         WHERE isDeleted = 0 AND nextReviewAt IS NOT NULL AND nextReviewAt <= :now
+        AND NOT EXISTS (SELECT 1 FROM plans p WHERE p.id = cards.planId AND p.paused = 1)
         """,
     )
     suspend fun countDueOnce(now: Long): Int

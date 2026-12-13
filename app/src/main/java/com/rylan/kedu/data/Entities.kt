@@ -25,14 +25,10 @@ data class Plan(
     /** 间隔天数列表，逗号分隔，如 "1,2,4,7,15,30" */
     val intervals: String = "1,2,4,7,15,30",
     val isDefault: Boolean = false,
+    @androidx.room.ColumnInfo(defaultValue = "0") val isTemplate: Boolean = false,
+    @androidx.room.ColumnInfo(defaultValue = "0") val paused: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
 ) {
-    /** 解析成整数列表 */
-    val intervalList: List<Int>
-        get() = intervals.split(",")
-            .mapNotNull { it.trim().toIntOrNull() }
-            .filter { it > 0 }
-            .ifEmpty { listOf(1) }
 }
 
 /** 卡片 */

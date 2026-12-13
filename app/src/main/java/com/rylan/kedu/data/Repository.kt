@@ -248,9 +248,9 @@ class KeduRepository(private val db: KeduDatabase, private val filesDir: java.io
         val now = System.currentTimeMillis()
         planDao.insertAll(
             listOf(
-                Plan(name = "标准曲线", intervals = "1,2,4,7,15,30", isDefault = true, createdAt = now),
-                Plan(name = "密集记忆", intervals = "1,2,3,5,8,13,21", isDefault = false, createdAt = now),
-                Plan(name = "长期巩固", intervals = "2,7,15,30,60,120", isDefault = false, createdAt = now),
+                Plan(isTemplate = true, name = "标准曲线", intervals = "1,2,4,7,15,30", isDefault = true, createdAt = now),
+                Plan(isTemplate = true, name = "密集记忆", intervals = "1,2,3,5,8,13,21", isDefault = false, createdAt = now),
+                Plan(isTemplate = true, name = "长期巩固", intervals = "2,7,15,30,60,120", isDefault = false, createdAt = now),
             ),
         )
     }

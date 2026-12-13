@@ -30,10 +30,17 @@ class KeduViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- 今日 ----------
 
-    val dueCards: StateFlow<List<Card>> = repo.observeDueCards(System.currentTimeMillis())
+    private val clock = kotlinx.coroutines.flow.flow {
+        while (true) {
+            emit(System.currentTimeMillis())
+            kotlinx.coroutines.delay(30_000)
+        }
+    }
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val dueCards: StateFlow<List<Card>> = clock.flatMapLatest { repo.observeDueCards(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val dueCount: StateFlow<Int> = repo.observeDueCount(System.currentTimeMillis())
+    val dueCount: StateFlow<Int> = dueCards.map { it.size }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
     // ---------- 全部 ----------
@@ -77,6 +84,8 @@ class KeduViewModel(app: Application) : AndroidViewModel(app) {
     fun createPlan(name: String, intervals: String) = viewModelScope.launch {
         repo.createPlan(name.trim(), intervals)
     }
+
+    fun updatePlan(plan: Plan) = viewModelScope.launch { repo.updatePlan(plan) }
 
     fun deletePlan(id: Long) = viewModelScope.launch { repo.deletePlan(id) }
 

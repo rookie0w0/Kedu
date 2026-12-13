@@ -112,12 +112,14 @@ fun CardEditorScreen(
                         )
                         plans.forEach { p ->
                             DropdownMenuItem(
-                                text = { Text("计划：${p.name}") },
+                                text = { Text((if (card?.planId == p.id) "✓ " else "") + p.name + if (p.paused) " · 已暂停" else "") },
                                 onClick = {
                                     menuOpen = false
                                     scope.launch {
-                                        card?.let { c ->
-                                            val updated = c.copy(nextReviewAt = null)
+                                        card?.takeIf { it.planId != p.id }?.let { c ->
+                                            val updated = c.copy(title = title, planId = p.id, currentStage = 0,
+                                                nextReviewAt = com.rylan.kedu.domain.Scheduler.initialReviewAt(p))
+                                            card = updated
                                             vm.repo.updateCard(updated)
                                         }
                                     }
