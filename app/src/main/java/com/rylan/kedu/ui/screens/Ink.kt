@@ -6,7 +6,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.unit.IntSize
-import kotlin.math.*
 
 internal fun Modifier.inkInput(
     mode: String,
@@ -36,13 +35,14 @@ internal fun Modifier.inkInput(
                 continue
             }
             val change = event.changes.firstOrNull { it.id == down.id } ?: break
-            if (change.isConsumed || event.changes.size > 1) break
+            if (change.isConsumed || (!pen && event.changes.size > 1)) break
             val pos = change.position
             if ((pos - start).getDistance() > (if (pen) 2f else viewConfiguration.touchSlop)) moved = true
             if (moved && !active && !rubbing) break
             if (active || rubbing) change.consume()
             if (rubbing) erase(pos, size)
             else if (moved) {
+                if (pen) change.historical.forEach { points.add(it.position) }
                 points.add(pos)
                 draw(points, size, !change.pressed)
             } else if (!change.pressed) tap(start, size)
@@ -56,4 +56,3 @@ internal fun Offset.normal(size: IntSize) =
     Offset((x / size.width).coerceIn(0f, 1f), (y / size.height).coerceIn(0f, 1f))
 
 internal fun Offset.pixel(size: IntSize) = Offset(x * size.width, y * size.height)
-
