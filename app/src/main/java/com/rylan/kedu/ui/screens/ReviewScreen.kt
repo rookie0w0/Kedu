@@ -208,7 +208,8 @@ fun ReviewScreen(
                         else -> {
                             val bClozes = clozes.value.filter { it.blockId == block.id }
                             val revealedForBlock = revealed.filterValues { it }.keys
-                            ClozeFlowText(
+                            if (block.type == BlockType.MATH && (bClozes.isEmpty() || revealAll)) Formula(block.content)
+                            else ClozeFlowText(
                                 content = block.content,
                                 clozes = bClozes,
                                 revealAll = revealAll,

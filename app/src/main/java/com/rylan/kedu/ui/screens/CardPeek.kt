@@ -73,7 +73,8 @@ internal fun CardPeek(vm: KeduViewModel, id: Long, close: () -> Unit, edit: () -
                                     BlockType.IMAGE -> PictureBlock(block, revealAll = showAll)
                                     BlockType.DIVIDER -> HorizontalDivider()
                                     else -> if (block.content.isNotBlank()) {
-                                        ClozeFlowText(block.content, blanks.filter { it.blockId == block.id },
+                                        if (block.type == BlockType.MATH && (blanks.none { it.blockId == block.id } || showAll)) Formula(block.content)
+                                        else ClozeFlowText(block.content, blanks.filter { it.blockId == block.id },
                                             showAll, answers, { c ->
                                                 answers = if (c.id in answers) answers - c.id else answers + c.id
                                             }, formatting = block.formatting, code = block.type == BlockType.CODE, monospace = block.type == BlockType.CODE || block.type == BlockType.MATH)

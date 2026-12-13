@@ -277,6 +277,10 @@ private fun TextBlockEditor(
     var lastSelection by remember(block.id) { mutableStateOf<TextRange?>(null) }
 
     Column(Modifier.fillMaxWidth()) {
+        if (block.type == BlockType.MATH && !preview) {
+            Text("LaTeX 公式", style = MaterialTheme.typography.titleSmall)
+            Formula(value.text)
+        }
         if (wordSheet) WordSheet(value.text, clozes, { wordSheet = false }) { selected ->
             selected.forEach { onAddCloze(it.first, it.last + 1) }
             lastSelection = null
@@ -343,7 +347,7 @@ private fun TextBlockEditor(
             },
             placeholder = {
                 Text(
-                    if (block.type == BlockType.CODE) "输入代码" else "输入内容，选中文字可排版或挖空",
+                    if (block.type == BlockType.MATH) "例如 \\frac{a}{b}" else if (block.type == BlockType.CODE) "输入代码" else "输入内容，选中文字可排版或挖空",
                     style = MaterialTheme.typography.bodyMedium,
                 )
             },
