@@ -3,25 +3,92 @@ package com.rylan.kedu
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.rylan.kedu.ui.KeduApp
+import com.rylan.kedu.ui.KeduViewModel
+import com.rylan.kedu.ui.screens.CardEditorScreen
+import com.rylan.kedu.ui.screens.PlansScreen
+import com.rylan.kedu.ui.screens.ReviewScreen
+import com.rylan.kedu.ui.screens.TrashScreen
+import com.rylan.kedu.ui.theme.KeduTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         setContent {
-            MaterialTheme {
-                Surface(modifier = Modifier.fillMaxSize()) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("刻度")
-                    }
+            KeduTheme {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background,
+                ) {
+                    Root()
                 }
             }
+        }
+    }
+}
+
+/** 简易路由：用一个状态变量表示当前在哪个「全屏」页面 */
+private sealed interface Overlay {
+    data object Home : Overlay
+    data class Editor(val cardId: Long) : Overlay
+    data object Review : Overlay
+    data object Trash : Overlay
+    data object Plans : Overlay
+}
+
+@Composable
+private fun Root() {
+    val vm: KeduViewModel = viewModel()
+    var overlay by remember { mutableStateOf<Overlay>(Overlay.Home) }
+
+    // 宽度 >= 600dp 视为平板，用侧边导航
+    val configuration = LocalConfiguration.current
+    val isWide = configuration.screenWidthDp >= 600
+
+    when (val o = overlay) {
+        is Overlay.Home -> {
+            KeduApp(
+                vm = vm,
+                isWide = isWide,
+                onOpenCard = { id -> overlay = Overlay.Editor(id) },
+                onOpenReview = { overlay = Overlay.Review },
+                onOpenTrash = { overlay = Overlay.Trash },
+                onOpenPlans = { overlay = Overlay.Plans },
+                onOpenTagsManage = { overlay = Overlay.Plans },
+            )
+        }
+
+        is Overlay.Editor -> {
+            CardEditorScreen(
+                vm = vm,
+                cardId = o.cardId,
+                onBack = { overlay = Overlay.Home },
+            )
+        }
+
+        is Overlay.Review -> {
+            ReviewScreen(vm = vm, onExit = { overlay = Overlay.Home })
+        }
+
+        is Overlay.Trash -> {
+            TrashScreen(vm = vm, onBack = { overlay = Overlay.Home })
+        }
+
+        is Overlay.Plans -> {
+            PlansScreen(vm = vm, onBack = { overlay = Overlay.Home })
         }
     }
 }

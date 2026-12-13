@@ -1,0 +1,343 @@
+package com.rylan.kedu.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.dp
+import com.rylan.kedu.data.Block
+import com.rylan.kedu.data.BlockType
+import com.rylan.kedu.data.Card
+import com.rylan.kedu.data.Cloze
+import com.rylan.kedu.data.Plan
+import com.rylan.kedu.ui.KeduViewModel
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CardEditorScreen(
+    vm: KeduViewModel,
+    cardId: Long,
+    onBack: () -> Unit,
+) {
+    val blocks by vm.repo.observeBlocks(cardId).collectAsState(initial = emptyList())
+    val clozes by vm.repo.observeClozes(cardId).collectAsState(initial = emptyList())
+    val plans by vm.plans.collectAsState()
+
+    var card by remember { mutableStateOf<Card?>(null) }
+    var title by remember { mutableStateOf("") }
+    var menuOpen by remember { mutableStateOf(false) }
+    var showBlocks by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(cardId) {
+        vm.repo.getCard(cardId)?.let {
+            card = it
+            title = it.title
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                navigationIcon = {
+                    IconButton(onClick = {
+                        card?.let { c -> vm.updateCard(c.copy(title = title.ifBlank { "未命名" })) }
+                        onBack()
+                    }) {
+                        Icon(Icons.Filled.ArrowBack, contentDescription = "返回")
+                    }
+                },
+                title = { Text("编辑卡片", style = MaterialTheme.typography.titleLarge) },
+                actions = {
+                    IconButton(onClick = { showBlocks = !showBlocks }) {
+                        Icon(Icons.Outlined.Add, contentDescription = "添加块")
+                    }
+                    IconButton(onClick = { menuOpen = true }) {
+                        Icon(Icons.Filled.MoreVert, contentDescription = "更多")
+                    }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(
+                            text = { Text("删除卡片") },
+                            onClick = {
+                                menuOpen = false
+                                scope.launch {
+                                    vm.repo.softDeleteCard(cardId)
+                                    onBack()
+                                }
+                            },
+                        )
+                        plans.forEach { p ->
+                            DropdownMenuItem(
+                                text = { Text("计划：${p.name}") },
+                                onClick = {
+                                    menuOpen = false
+                                    scope.launch {
+                                        card?.let { c ->
+                                            val updated = c.copy(nextReviewAt = null)
+                                            vm.repo.updateCard(updated)
+                                        }
+                                    }
+                                },
+                            )
+                        }
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                ),
+            )
+        },
+    ) { padding ->
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
+        ) {
+            OutlinedTextField(
+                value = title,
+                onValueChange = {
+                    title = it
+                    card?.let { c -> vm.updateCard(c.copy(title = it)) }
+                },
+                placeholder = { Text("卡片标题") },
+                textStyle = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            Spacer(Modifier.height(16.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+            Spacer(Modifier.height(8.dp))
+
+            blocks.forEach { block ->
+                BlockEditor(
+                    block = block,
+                    clozes = clozes.filter { it.blockId == block.id },
+                    onUpdate = { vm.updateBlock(it) },
+                    onDelete = { vm.deleteBlock(block.id) },
+                    onAddCloze = { s, e -> vm.addCloze(block.id, s, e) },
+                    onClearClozes = { vm.clearClozes(block.id) },
+                )
+                Spacer(Modifier.height(8.dp))
+            }
+
+            if (showBlocks) {
+                BlockTypePicker(
+                    onPick = { type ->
+                        vm.addBlock(cardId, type)
+                        showBlocks = false
+                    },
+                    onDismiss = { showBlocks = false },
+                )
+            }
+
+            Spacer(Modifier.height(80.dp))
+        }
+    }
+}
+
+@Composable
+private fun BlockEditor(
+    block: Block,
+    clozes: List<Cloze>,
+    onUpdate: (Block) -> Unit,
+    onDelete: () -> Unit,
+    onAddCloze: (Int, Int) -> Unit,
+    onClearClozes: () -> Unit,
+) {
+    when (block.type) {
+        BlockType.DIVIDER -> {
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                HorizontalDivider(Modifier.weight(1f))
+                TextButton(onClick = onDelete) { Text("删除", style = MaterialTheme.typography.bodySmall) }
+            }
+        }
+
+        BlockType.IMAGE -> {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .padding(16.dp),
+            ) {
+                Text("图片块", style = MaterialTheme.typography.bodySmall)
+                Text(
+                    text = block.content.ifBlank { "（尚未选择图片）" },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.outline,
+                )
+                Spacer(Modifier.height(6.dp))
+                TextButton(onClick = onDelete) { Text("删除此块") }
+            }
+        }
+
+        else -> {
+            TextBlockEditor(
+                block = block,
+                clozeCount = clozes.size,
+                onUpdate = onUpdate,
+                onDelete = onDelete,
+                onAddCloze = onAddCloze,
+                onClearClozes = onClearClozes,
+                monospace = block.type == BlockType.CODE || block.type == BlockType.MATH,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TextBlockEditor(
+    block: Block,
+    clozeCount: Int,
+    onUpdate: (Block) -> Unit,
+    onDelete: () -> Unit,
+    onAddCloze: (Int, Int) -> Unit,
+    onClearClozes: () -> Unit,
+    monospace: Boolean,
+) {
+    var value by remember(block.id) {
+        mutableStateOf(TextFieldValue(block.content, TextRange(block.content.length)))
+    }
+
+    // 独立保存「最近一次有效选区」，避免点击按钮时 TextField 失焦导致选区被清空
+    var lastSelection by remember(block.id) { mutableStateOf<TextRange?>(null) }
+
+    Column(Modifier.fillMaxWidth()) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = { new ->
+                value = new
+                val s = new.selection
+                if (s.start != s.end) lastSelection = s
+                onUpdate(block.copy(content = new.text))
+            },
+            placeholder = {
+                Text(
+                    if (block.type == BlockType.CODE) "输入代码" else "输入内容，选中文字后可以设为挖空",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            textStyle = MaterialTheme.typography.bodyLarge.copy(
+                fontFamily = if (monospace) androidx.compose.ui.text.font.FontFamily.Monospace
+                else androidx.compose.ui.text.font.FontFamily.Default,
+            ),
+            minLines = 2,
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        Row(
+            Modifier.fillMaxWidth().padding(top = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val sel = lastSelection
+            val hasSelection = sel != null && sel.start != sel.end && sel.min >= 0
+            if (hasSelection) {
+                TextButton(
+                    onClick = {
+                        // 用保存的选区，确保即使失焦也能正确挖空
+                        val s = lastSelection
+                        if (s != null && s.start != s.end) {
+                            onAddCloze(s.min, s.max)
+                            lastSelection = null
+                            value = value.copy(selection = TextRange(s.max))
+                        }
+                    },
+                ) { Text("设为挖空") }
+            } else {
+                Text(
+                    text = if (clozeCount > 0) "已挖空 $clozeCount 处" else "选中文字可挖空",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.outline,
+                    modifier = Modifier.padding(start = 12.dp),
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            if (clozeCount > 0) {
+                TextButton(onClick = onClearClozes) {
+                    Text("清除挖空", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            TextButton(onClick = onDelete) {
+                Text("删除", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+@Composable
+private fun BlockTypePicker(
+    onPick: (BlockType) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("添加内容块") },
+        text = {
+            Column {
+                listOf(
+                    BlockType.TEXT to "文本",
+                    BlockType.CODE to "代码",
+                    BlockType.MATH to "公式",
+                    BlockType.DIVIDER to "分隔线",
+                ).forEach { (type, label) ->
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onPick(type) }
+                            .padding(vertical = 14.dp),
+                    )
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
