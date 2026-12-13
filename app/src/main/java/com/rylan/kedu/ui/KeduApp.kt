@@ -118,7 +118,7 @@ fun KeduApp(vm:KeduViewModel,isWide:Boolean,onOpenCard:(Long)->Unit,onCreateCard
                 !searching && tab=="设置" -> MineScreen(vm,onOpenTrash,onOpenPlans)
                 !searching && tab=="标签" -> TagsScreen(vm,open)
                 !searching && tab=="统计" -> Insights(subset,logs)
-                !searching && tab=="日历" -> Month(subset,logs,planMap,flags["周一起始"]==true,flags["启用卡片预测"]==true,open)
+                !searching && tab=="日历" -> StudyMonth(subset,logs,planMap,flags["周一起始"]==true,flags["启用卡片预测"]==true,open)
                 visible.isEmpty() -> Column(Modifier.fillMaxSize().padding(bottom=80.dp),Arrangement.Center,Alignment.CenterHorizontally) {
                     Icon(Icons.Outlined.Inbox,null,Modifier.size(58.dp),tint=Color.Gray)
                     Text(when {
