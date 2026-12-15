@@ -22,7 +22,7 @@ internal fun Modifier.inkInput(
             val pen = down.type == PointerType.Stylus || down.type == PointerType.Eraser
             val active = mode != "浏览" && mode != "复习"
             var rubbing = down.type == PointerType.Eraser || mode == "橡皮"
-            if (active || rubbing) down.consume()
+            if (active || rubbing || pen) down.consume()
             if (rubbing) erase(start, size)
             val points = mutableListOf(start)
             var moved = false
@@ -40,9 +40,9 @@ internal fun Modifier.inkInput(
                 val change = event.changes.firstOrNull { it.id == down.id } ?: break
                 if (change.isConsumed || (!pen && event.changes.size > 1)) break
                 val pos = change.position
-                if ((pos - start).getDistance() > (if (pen) 2f else viewConfiguration.touchSlop)) moved = true
+                if ((pos - start).getDistance() > (if (pen && active) 2f else viewConfiguration.touchSlop)) moved = true
                 if (moved && !active && !rubbing) break
-                if (active || rubbing) change.consume()
+                if (active || rubbing || pen) change.consume()
                 if (rubbing) erase(pos, size)
                 else if (moved) {
                     if (pen) change.historical.forEach { points.add(it.position) }

@@ -16,7 +16,7 @@ import org.json.JSONArray
 import kotlin.math.*
 
 private val colors = listOf(0xFFECABB9, 0xFFFFD987, 0xFF88DCC8, 0xFF9EC8FF, 0xFFC6B4EF).map { Color(it) }
-private val modes = listOf("浏览", "矩形", "直线", "自由", "调整", "橡皮")
+private val modes = listOf("浏览", "矩形", "直线", "自由", "调整", "橡皮", "标注")
 private val patterns = listOf("斜纹", "纯色", "圆点", "网格", "交叉", "横纹")
 
 private data class Tape(val mode: String, val color: Int, val pattern: Int, val points: List<Offset>) {
@@ -53,6 +53,11 @@ private fun readTapes(content: String) = runCatching {
 
 private fun DrawScope.paint(tape: Tape, open: Boolean) {
     val p = tape.points.map { it.pixel(IntSize(size.width.toInt(), size.height.toInt())) }
+    if (tape.mode == "标注") {
+        val ink = listOf(Color(0xffcb3645), Color(0xffa55a00), Color(0xff087866), Color(0xff2458ae), Color(0xff492779))[tape.color]
+        for (i in 1..p.lastIndex) drawLine(ink,p[i-1],p[i],maxOf(1f,size.width*.004f),StrokeCap.Round)
+        return
+    }
     val tint = colors[tape.color]
     val rect = bounds(p)
     val path = Path().apply {
@@ -104,7 +109,7 @@ internal fun TapePhoto(photo: ImageBitmap, block: Block, update: ((Block) -> Uni
     var mode by remember { mutableStateOf(if (editing) "浏览" else "复习") }
     val color = remember { mutableIntStateOf(0) }
     val pattern = remember { mutableIntStateOf(0) }
-    val tapes = remember(block.id, name) { mutableStateOf(readTapes(block.content)) }
+    val tapes = remember(block.id, name, if (editing) null else block.content) { mutableStateOf(readTapes(block.content)) }
     val opened = remember { mutableStateOf(setOf<Int>()) }
     var all by remember { mutableStateOf(false) }
     var draft by remember(mode) { mutableStateOf<Tape?>(null) }
@@ -120,9 +125,9 @@ internal fun TapePhoto(photo: ImageBitmap, block: Block, update: ((Block) -> Uni
     }
     if (editing) {
         Row(Modifier.horizontalScroll(rememberScrollState())) {
-            modes.forEach { FilterChip(mode == it, { mode = it }, { Text(it) }, Modifier.padding(end = 6.dp)) }
+            (listOf("浏览","标注") + modes.drop(1).dropLast(1)).forEach { FilterChip(mode == it, { mode = it }, { Text(it) }, Modifier.padding(end = 6.dp)) }
         }
-        if (mode in modes.subList(1,4)) {
+        if (mode in modes.subList(1,4) || mode == "标注") {
             Row {
                 colors.forEachIndexed { i, c ->
                     TextButton({ color.intValue = i }, Modifier.size(44.dp),
@@ -133,12 +138,13 @@ internal fun TapePhoto(photo: ImageBitmap, block: Block, update: ((Block) -> Uni
                         }
                     }
                 }
-                TextButton({ pattern.intValue = (pattern.intValue + 1) % patterns.size }) {
+                if (mode != "标注") TextButton({ pattern.intValue = (pattern.intValue + 1) % patterns.size }) {
                     Text(patterns[pattern.intValue])
                 }
             }
         }
         Text(when (mode) {
+            "标注" -> "在图片上写字 · 标注随卡片保存"
             "调整" -> "拖动胶带移动位置，拖动矩形右下角圆点调整大小"
             "浏览" -> "点按揭开或盖回 · 长按擦除"
             else -> "拖动绘制胶带 · 长按擦除"
@@ -148,8 +154,9 @@ internal fun TapePhoto(photo: ImageBitmap, block: Block, update: ((Block) -> Uni
         Image(photo, "卡片图片", Modifier.matchParentSize())
         Canvas(Modifier.matchParentSize().inkInput(mode,
             tap = { pos, size ->
-                val i = tapes.value.indexOfLast { it.hit(pos, size) }
-                if (i >= 0) opened.value = if (i in opened.value) opened.value - i else opened.value + i
+                val i = tapes.value.indexOfLast { it.mode != "标注" && it.hit(pos, size) }
+                if (mode == "标注") save(tapes.value + Tape(mode,color.intValue,0,List(2){pos.normal(size)}))
+                else if (i >= 0) opened.value = if (i in opened.value) opened.value - i else opened.value + i
             },
             draw = { points, size, done ->
                 if (mode == "调整" && points.size >= 2) {
@@ -178,7 +185,7 @@ internal fun TapePhoto(photo: ImageBitmap, block: Block, update: ((Block) -> Uni
                         if (done) save(items.toMutableList().apply { set(i, replacement) })
                     }
                 } else if (editing && points.size >= 2) {
-                    val path = if (mode == "自由") points else listOf(points.first(), points.last())
+                    val path = if (mode == "自由" || mode == "标注") points else listOf(points.first(), points.last())
                     val tape = Tape(mode, color.intValue, pattern.intValue, path.map { it.normal(size) })
                     draft = tape
                     if (done) save(tapes.value + tape)
@@ -204,8 +211,8 @@ internal fun TapePhoto(photo: ImageBitmap, block: Block, update: ((Block) -> Uni
     if (editing && tapes.value.isNotEmpty()) {
         Row(Modifier.horizontalScroll(rememberScrollState())) {
             TextButton({ all = !all; opened.value = emptySet() }) { Text(if (all) "全部盖回" else "全部揭开") }
-            TextButton({ save(tapes.value.dropLast(1)) }) { Text("撤掉最后一条") }
-            TextButton({ save(emptyList()) }) { Text("清空胶带") }
+            TextButton({ save(tapes.value.dropLast(1)) }) { Text("撤销末笔") }
+            TextButton({ save(tapes.value.filter { it.mode == "标注" }) }) { Text("清空胶带") }
         }
     }
 }
