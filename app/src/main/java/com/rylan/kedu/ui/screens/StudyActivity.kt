@@ -145,7 +145,7 @@ fun StudyMonth(cards:List<Card>,logs:List<ReviewLog>,plans:Map<Long,Plan>,monday
                         Column(Modifier.weight(1f).height(66.dp).clickable(enabled=active){epoch=d.toEpochDay()},
                             horizontalAlignment=Alignment.CenterHorizontally) {
                             if(active) {
-                                val list=entries[d].orEmpty()
+                                val list=entries[d].orEmpty().distinctBy { (it.second=="预测") to it.third.id }
                                 Box(Modifier.size(34.dp).background(if(d==selected) MaterialTheme.colorScheme.primary else Color.Transparent,CircleShape),contentAlignment=Alignment.Center){
                                     Text("${d.dayOfMonth}",fontWeight=FontWeight.Bold,color=when(d){
                                         selected->MaterialTheme.colorScheme.onPrimary
@@ -164,9 +164,22 @@ fun StudyMonth(cards:List<Card>,logs:List<ReviewLog>,plans:Map<Long,Plan>,monday
             Text(selected.label(),Modifier.padding(vertical=14.dp),fontWeight=FontWeight.Bold)
             if(entries[selected].isNullOrEmpty()) Text("这天没有复习安排或记录")
         }
-        items(entries[selected].orEmpty()) { (_,status,c) ->
-            Surface({open(c.id)},Modifier.padding(vertical=3.dp).fillMaxWidth(),shape=RoundedCornerShape(16.dp)) {
-                Text("$status   ${c.title}",Modifier.padding(14.dp))
+        val stacks = entries[selected].orEmpty().groupBy { it.third.id }
+        items(stacks.values.toList(),key={it.first().third.id}) { stack ->
+            val card = stack.first().third
+            Surface({open(card.id)},Modifier.padding(vertical=4.dp).fillMaxWidth(),shape=RoundedCornerShape(18.dp)) {
+                Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Text(card.title,fontWeight=FontWeight.Bold)
+                    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                        listOf("已复习" to 0xff146b58,"待复习" to 0xffa24a0a,"预测" to 0xff415ba2).forEach { (label,rgb) ->
+                            val count=stack.count { it.second==label }
+                            if(count>0) Surface(color=Color(rgb),contentColor=Color.White,shape=CircleShape) {
+                                Text(if(label=="已复习") "$label $count 次" else label,
+                                    Modifier.padding(horizontal=10.dp,vertical=5.dp),style=MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                    }
+                }
             }
         }
     }
