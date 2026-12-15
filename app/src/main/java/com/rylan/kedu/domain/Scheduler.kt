@@ -40,7 +40,7 @@ object Scheduler {
         }.coerceAtMost(steps.lastIndex)
         val minutes = when (rating) {
             Rating.AGAIN -> minOf(1440, steps.first())
-            Rating.HARD -> maxOf(1, steps[stage] * 3 / 5)
+            Rating.HARD -> if (steps[stage] == 1440) 14 * 60 else maxOf(1, steps[stage] * 3 / 5)
             else -> steps[next]
         }
         return ReviewOutcome(next, now + minutes * 60000L, minutes)

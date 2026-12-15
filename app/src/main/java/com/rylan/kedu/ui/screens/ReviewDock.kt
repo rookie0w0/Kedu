@@ -62,7 +62,7 @@ internal fun ReviewDock(vm: KeduViewModel, card: Card, plan: Plan?, hidden: Bool
             Text("下次复习", style = MaterialTheme.typography.headlineSmall)
             Text("选择间隔会保留当前进度", style = MaterialTheme.typography.bodyMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(10,30,60,360,720,1440,2880,4320,10080,21600,43200).forEach { minutes ->
+                listOf(10,30,60,360,720,840,1440,2880,4320,10080,21600,43200).forEach { minutes ->
                     AssistChip({ submit(card.currentStage, minutes, "CUSTOM") }, { Text("+ " + durationLabel(minutes)) })
                 }
             }
