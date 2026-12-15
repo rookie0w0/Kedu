@@ -121,7 +121,7 @@ fun CardEditorScreen(
         pendingAppend=true
         vm.insertPage(cardId,name)
     }
-    val drop=imageDrop(paste,{paste=false},::insertPicture)
+    val drop=Modifier.imageDrop(paste,{paste=false},::insertPicture)
     if(board) Whiteboard({board=false},::insertPicture)
     var shortcuts by remember { mutableStateOf(false) }
     if (shortcuts) AlertDialog(

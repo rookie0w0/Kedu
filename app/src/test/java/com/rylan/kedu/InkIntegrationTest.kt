@@ -87,4 +87,23 @@ class InkIntegrationTest {
         assertEquals(840,outcome.intervalMinutes)
         assertEquals(50400000L,outcome.nextReviewAt)
     }
+
+    @Test fun calendarStacksById() {
+        val date=java.time.LocalDate.now()
+        val key=date.year*10000+date.monthValue*100+date.dayOfMonth
+        val card=Card(id=3,title="同一张卡",planId=2,nextReviewAt=System.currentTimeMillis())
+        val logs=List(3) { ReviewLog(cardId=3,rating="GOOD",dayKey=key) }
+        ui.setContent { StudyMonth(listOf(card),logs,mapOf(2L to Plan(2,"计划")),false,false,{}) }
+        ui.onNodeWithText("同一张卡").assertExists()
+        ui.onNodeWithText("已复习 3 次").assertExists()
+        ui.onNodeWithText("待复习").assertExists()
+    }
+
+    @Test fun mixedDropOnlyAcceptsProviderUris() {
+        val uri=android.net.Uri.parse("content://photos/screenshot")
+        val clip=android.content.ClipData.newRawUri("截图",uri)
+        clip.addItem(android.content.ClipData.Item(android.net.Uri.parse("file:///data/private")))
+        clip.addItem(android.content.ClipData.Item("text"))
+        assertEquals(listOf(uri),clip.imageUris())
+    }
 }

@@ -52,14 +52,14 @@ internal fun ScratchPad(visible: Boolean, expanded: Boolean = false,
 
 @Composable
 private fun InkSurface(modifier: Modifier, session: ScratchSession, tool: String, penOnly: Boolean,
-                       color: Color, overlay: Boolean = false, board: Boolean = false) {
+                       color: Color, overlay: Boolean = false, board: Boolean = false, enabled: Boolean = true) {
     val strokes = session.strokes
     var draft by remember(tool, penOnly) { mutableStateOf(emptyList<Offset>()) }
     Canvas(modifier.onSizeChanged { session.size = it }.semantics {
         contentDescription = if (overlay) "卡面笔迹" else "草稿纸"
         stateDescription = "${strokes.size} 笔"
     }.background(if (overlay) Color.Transparent else if (board) Color.White else Color(0xFFFFFCF4)).clipToBounds()
-        .inkInput(tool, penOnly,
+        .then(if (!enabled) Modifier else Modifier.inkInput(tool, penOnly,
             tap = { pos, size -> strokes.add(Stroke(listOf(pos.normal(size)), color)) },
             draw = { points, size, done ->
                 draft = points.map { it.normal(size) }
@@ -74,7 +74,7 @@ private fun InkSurface(modifier: Modifier, session: ScratchSession, tool: String
                     }
                 }
             }
-        )) {
+        ))) {
         val dims = IntSize(size.width.toInt(), size.height.toInt())
         val spacing = 28.dp.toPx()
         var y = spacing
@@ -108,8 +108,8 @@ internal fun CardPaper(modifier: Modifier, writing: Boolean, content: @Composabl
         }
         Box(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)) {
             Box(Modifier.fillMaxWidth().heightIn(min=360.dp)) { content() }
-            if (writing) InkSurface(Modifier.matchParentSize(),session,if (erase) "橡皮" else "笔",
-                only,Color(0xff2761ce),overlay=true)
+            if (writing || session.strokes.isNotEmpty()) InkSurface(Modifier.matchParentSize(),session,if (erase) "橡皮" else "笔",
+                only,Color(0xff2761ce),overlay=true,enabled=writing)
         }
     }
 }

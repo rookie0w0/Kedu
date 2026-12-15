@@ -30,7 +30,7 @@ internal fun renderBoard(session: ScratchSession, file: File) {
     val size = session.size
     require(size.width > 0 && size.height > 0)
     val scale = 2048f / maxOf(size.width,size.height)
-    val bitmap = Bitmap.createBitmap((size.width*scale).toInt(),(size.height*scale).toInt(), Bitmap.Config.ARGB_8888)
+    val bitmap = androidx.core.graphics.createBitmap((size.width*scale).toInt(),(size.height*scale).toInt())
     try {
         val canvas = Canvas(bitmap)
         canvas.drawColor(android.graphics.Color.WHITE)
@@ -86,7 +86,7 @@ internal fun ClipData?.imageUris() = (0 until (this?.itemCount ?: 0)).mapNotNull
 }
 
 @Composable
-internal fun imageDrop(paste:Boolean, consumed:()->Unit, insert:(String)->Unit):Modifier {
+internal fun Modifier.imageDrop(paste:Boolean, consumed:()->Unit, insert:(String)->Unit):Modifier {
     val context=LocalContext.current
     val activity=LocalActivity.current
     val scope=rememberCoroutineScope()
@@ -132,7 +132,7 @@ internal fun imageDrop(paste:Boolean, consumed:()->Unit, insert:(String)->Unit):
             }
         }
     }
-    return Modifier.dragAndDropTarget({ event ->
+    return dragAndDropTarget({ event ->
         val description=event.toAndroidDragEvent().clipDescription
         description?.hasMimeType("image/*")==true || description?.hasMimeType("text/uri-list")==true ||
             description?.hasMimeType("application/octet-stream")==true
