@@ -84,14 +84,18 @@ fun ReviewScreen(
     }
 
     val current: Card? = queue.getOrNull(index)
+    var writing by remember(current?.id) { mutableStateOf(false) }
     var scratch by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 navigationIcon = {
+                    Row {
                     IconButton(onClick = onExit) {
                         Icon(Icons.Filled.Close, contentDescription = "退出复习")
+                    }
+                    if (!finished) PenButton(writing) { writing = !writing }
                     }
                 },
                 title = {
@@ -156,11 +160,9 @@ fun ReviewScreen(
                     .fillMaxWidth(),
                 contentAlignment = Alignment.TopCenter,
             ) {
-            Column(
-                Modifier
-                    .widthIn(max = 760.dp)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
+            androidx.compose.runtime.key(current.id) {
+            CardPaper(Modifier.widthIn(max = 760.dp).fillMaxSize(),writing) {
+            Column(Modifier.fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 16.dp),
             ) {
                 Text(
@@ -237,6 +239,7 @@ fun ReviewScreen(
             }
             }
 
+            } }
             androidx.compose.runtime.key(current.id) { ScratchPad(scratch) }
             HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
 

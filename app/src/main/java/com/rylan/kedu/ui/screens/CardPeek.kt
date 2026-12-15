@@ -30,6 +30,7 @@ internal fun CardPeek(vm: KeduViewModel, id: Long, close: () -> Unit, edit: () -
     val (blocks, blanks) = content ?: return
     val visible = remember { MutableTransitionState(false).apply { targetState = true } }
     var showAll by remember { mutableStateOf(false) }
+    var writing by remember { mutableStateOf(false) }
     var scratch by remember { mutableStateOf(false) }
     LaunchedEffect(visible.isIdle, visible.targetState, card) {
         if (card == null || visible.isIdle && !visible.targetState) close()
@@ -56,6 +57,7 @@ internal fun CardPeek(vm: KeduViewModel, id: Long, close: () -> Unit, edit: () -
                     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         IconButton(dismiss) { Icon(Icons.Default.Close, "关闭卡片") }
+                        PenButton(writing) { writing = !writing }
                         IconToggleButton(card.isFavorite, { vm.toggleFavorite(card) }) {
                             Icon(if (card.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, "收藏", tint=inks.getOrElse(card.mark){inks[0]})
                         }
@@ -63,7 +65,8 @@ internal fun CardPeek(vm: KeduViewModel, id: Long, close: () -> Unit, edit: () -
                         IconButton({info=true}) { Icon(Icons.Default.Info,"卡片信息") }
                         TextButton(edit) { Text("编辑") }
                     }
-                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                    CardPaper(Modifier.weight(1f).fillMaxWidth(),writing) {
+                    Column(Modifier.fillMaxWidth()
                         .padding(horizontal = 22.dp, vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         Text(card.title, style = MaterialTheme.typography.headlineSmall)
@@ -71,6 +74,7 @@ internal fun CardPeek(vm: KeduViewModel, id: Long, close: () -> Unit, edit: () -
                             OutlinedButton(edit) { Text("添加卡片内容") }
                         }
                         StudyContent(blocks, blanks, showAll)
+                    }
                     }
                     ScratchPad(scratch)
                     Row(Modifier.fillMaxWidth().padding(12.dp),
