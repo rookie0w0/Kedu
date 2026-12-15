@@ -115,6 +115,14 @@ fun CardEditorScreen(
         }
     }
 
+    var board by remember { mutableStateOf(false) }
+    var paste by remember { mutableStateOf(false) }
+    fun insertPicture(name:String) {
+        pendingAppend=true
+        vm.insertPage(cardId,name)
+    }
+    val drop=imageDrop(paste,{paste=false},::insertPicture)
+    if(board) Whiteboard({board=false},::insertPicture)
     var shortcuts by remember { mutableStateOf(false) }
     if (shortcuts) AlertDialog(
         onDismissRequest = { shortcuts = false },
@@ -138,7 +146,7 @@ fun CardEditorScreen(
     var scratch by rememberSaveable { mutableStateOf(false) }
     val session = remember(cardId) { ScratchSession() }
     var fraction by rememberSaveable { mutableFloatStateOf(.52f) }
-    BoxWithConstraints(Modifier.fillMaxSize().onPreviewKeyEvent { event ->
+    BoxWithConstraints(Modifier.fillMaxSize().then(drop).onPreviewKeyEvent { event ->
         if (event.type != KeyEventType.KeyDown || !event.isCtrlPressed || event.isAltPressed) false
         else when (event.key) {
             Key.S -> { finish(); true }
@@ -175,6 +183,7 @@ fun CardEditorScreen(
                     androidx.compose.foundation.layout.Box {
                         IconButton({menuOpen=true}) {Icon(Icons.Outlined.MoreHoriz,"更多")}
                         DropdownMenu(menuOpen,{menuOpen=false}) {
+                            DropdownMenuItem({Text("粘贴图片")},{ menuOpen=false; paste=true })
                             DropdownMenuItem({Text("键盘快捷键")},{ menuOpen=false; shortcuts=true })
                             DropdownMenuItem({Text("删除卡片")},{
                                 menuOpen=false
@@ -200,7 +209,9 @@ fun CardEditorScreen(
                             IconButton({showBlocks=true}) {Icon(Icons.Outlined.Add,"添加块")}
                             IconButton({append(BlockType.TEXT)}) {Icon(Icons.Outlined.PostAdd,"文本")}
                             IconButton({append(BlockType.IMAGE)}) {Icon(Icons.Outlined.Image,"图片与胶带")}
-                            IconButton({append(BlockType.DIVIDER)}) {Icon(Icons.Outlined.HorizontalRule,"分隔线")}
+                            IconButton({keyboard?.hide();board=true}) {Icon(Icons.Outlined.Draw,"手写插入")}
+                            if(tablet) IconButton({paste=true}) {Icon(Icons.Outlined.ContentPaste,"粘贴图片")}
+                            if(tablet || !typing) IconButton({append(BlockType.DIVIDER)}) {Icon(Icons.Outlined.HorizontalRule,"分隔线")}
                             if (tablet || typing) {
                                 IconButton({append(BlockType.FLIP)}) {Icon(Icons.Outlined.SwapHoriz,"翻面问答")}
                             }
@@ -227,7 +238,8 @@ fun CardEditorScreen(
                     .widthIn(max = if (split) 960.dp else 760.dp)
                     .fillMaxSize().verticalScroll(scroll).padding(vertical = 8.dp),
             ) {
-                OutlinedTextField(
+                androidx.compose.material3.TextField(
+            colors = paperColors(),
                     value = title,
                     onValueChange = {
                         title = it
@@ -252,8 +264,8 @@ fun CardEditorScreen(
                         }
                     }
                 }
-                Spacer(Modifier.height(16.dp))
-                HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+
+
                 Spacer(Modifier.height(8.dp))
 
                 blocks.forEach { block -> androidx.compose.runtime.key(block.id) {
@@ -427,7 +439,8 @@ private fun TextBlockEditor(
             }
             onDispose { if(actions.value?.id==block.id) actions.value=null }
         }
-        OutlinedTextField(
+        androidx.compose.material3.TextField(
+            colors = paperColors(),
             value = value,
             onValueChange = { new ->
                 if (new.text != value.text) {
@@ -545,5 +558,14 @@ private fun BlockTypePicker(
         },
         confirmButton = {},
         dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun paperColors(): androidx.compose.material3.TextFieldColors {
+    val clear = androidx.compose.ui.graphics.Color.Transparent
+    return androidx.compose.material3.TextFieldDefaults.colors(
+        focusedContainerColor=clear,unfocusedContainerColor=clear,
+        focusedIndicatorColor=clear,unfocusedIndicatorColor=clear
     )
 }
