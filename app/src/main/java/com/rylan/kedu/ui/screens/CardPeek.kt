@@ -1,6 +1,11 @@
 package com.rylan.kedu.ui.screens
 
 import androidx.compose.animation.*
+import com.rylan.kedu.ui.Glass
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -21,7 +26,7 @@ import com.rylan.kedu.ui.KeduViewModel
 import com.rylan.kedu.ui.components.ClozeFlowText
 
 @Composable
-internal fun CardPeek(vm: KeduViewModel, id: Long, close: () -> Unit, edit: () -> Unit) {
+internal fun CardPeek(vm: KeduViewModel, id: Long, close: () -> Unit) {
     val cards by remember(id) { vm.repo.observeAllCards() }.collectAsState(null)
     if (cards == null) return
     val plans by vm.plans.collectAsState()
@@ -37,10 +42,20 @@ internal fun CardPeek(vm: KeduViewModel, id: Long, close: () -> Unit, edit: () -
     }
     if (card == null) return
     LaunchedEffect(id) { vm.repo.logReview(id, "VIEW") }
+    var editing by rememberSaveable { mutableStateOf(false) }
+    val clock=remember(id){DetailClock()}
+    TrackClock(clock,editing)
     var info by remember { mutableStateOf(false) }
-    if(info) CardInfo(card,plans,{info=false}) {vm.updateCard(it)}
+    var more by remember { mutableStateOf(false) }
+    var tool by remember { mutableStateOf("") }
     val dismiss = { visible.targetState = false }
-    Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = {if(editing) editing=false else dismiss()},
+        properties = DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false)) {
+        if(info) CardInfo(card,plans,vm,{info=false}) {vm.updateCard(it)}
+        if(editing) {
+            CardEditorScreen(vm,id) { editing=false }
+            return@Dialog
+        }
         AnimatedVisibility(
             visibleState = visible,
             enter = fadeIn(tween(150)) + scaleIn(initialScale = .87f,
@@ -48,50 +63,45 @@ internal fun CardPeek(vm: KeduViewModel, id: Long, close: () -> Unit, edit: () -
                 slideInVertically(tween(220)) { it / 14 },
             exit = fadeOut(tween(130)) + scaleOut(targetScale = .91f, animationSpec = tween(150)),
         ) {
-            Surface(
-                modifier = Modifier.padding(14.dp).widthIn(max = 820.dp).fillMaxWidth()
-                    .heightIn(max = 840.dp).fillMaxHeight(.88f),
-                shape = RoundedCornerShape(26.dp), shadowElevation = 12.dp,
-            ) {
-                Column {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(dismiss) { Icon(Icons.Default.Close, "关闭卡片") }
-                        PenButton(writing) { writing = !writing }
-                        IconToggleButton(card.isFavorite, { vm.toggleFavorite(card) }) {
-                            Icon(if (card.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, "收藏", tint=inks.getOrElse(card.mark){inks[0]})
-                        }
+            Surface(Modifier.fillMaxSize(),color=if(MaterialTheme.colorScheme.background.red>.6f)
+                Color(0xffedeff2) else MaterialTheme.colorScheme.background) {
+                Column(Modifier.safeDrawingPadding(),horizontalAlignment=Alignment.CenterHorizontally) {
+                    Row(Modifier.fillMaxWidth().padding(10.dp,8.dp),verticalAlignment=Alignment.CenterVertically,
+                        horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                        Glass { IconButton(dismiss,Modifier.size(42.dp)){ Icon(Icons.Default.Close,"关闭卡片") } }
+                        Glass { HeartMenu(card) {vm.updateCard(it)} }
+                        ClockButton(clock)
                         Spacer(Modifier.weight(1f))
-                        IconButton({info=true}) { Icon(Icons.Default.Info,"卡片信息") }
-                        TextButton(edit) { Text("编辑") }
+                        Glass {
+                            Box {
+                                IconButton({more=true},Modifier.size(42.dp)){Icon(Icons.Default.MoreHoriz,"更多")}
+                                DetailMenu(more,{more=false},blocks,blanks,vm,showAll,
+                                    reveal={showAll=it},write={writing=!writing},scratch={scratch=!scratch},
+                                    select={tool=it},info={info=true})
+                            }
+                            IconButton({info=true},Modifier.size(42.dp)){Icon(Icons.Default.Info,"卡片信息")}
+                            IconButton({editing=true},Modifier.size(42.dp)){Icon(Icons.Default.Edit,"编辑")}
+                        }
                     }
-                    CardPaper(Modifier.weight(1f).fillMaxWidth(),writing) {
+                    DetailAction(tool,{tool=""},blocks,blanks,vm)
+                    CardPaper(Modifier.weight(1f).widthIn(max=900.dp).fillMaxWidth(),writing) {
                     Column(Modifier.fillMaxWidth()
                         .padding(horizontal = 22.dp, vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Text(card.title, style = MaterialTheme.typography.headlineSmall)
+                        Text(card.title, style = MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
                         if (blocks.all { it.content.isBlank() }) {
-                            OutlinedButton(edit) { Text("添加卡片内容") }
+                            OutlinedButton({editing=true}) { Text("添加卡片内容") }
                         }
                         StudyContent(blocks, blanks, showAll)
                     }
                     }
                     ScratchPad(scratch)
-                    Row(Modifier.fillMaxWidth().padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilledTonalButton({ scratch = !scratch }) { Text(if (scratch) "收起" else "草稿") }
-                        Spacer(Modifier.weight(1f))
-                        val masks = blocks.any { it.type == BlockType.FLIP || it.type == BlockType.IMAGE && it.content.contains("\n[[") }
-                        if (blanks.isNotEmpty() || masks) {
-                            Button({ showAll = !showAll }) {
-                                Text(if (showAll) "全部盖回" else "揭示答案")
-                            }
-                        } else Button(dismiss) { Text("完成") }
-                    }
+                    if(scratch || writing) TextButton({scratch=false;writing=false}) { Text("收起") }
                     val plan = plans.firstOrNull { it.id == card.planId }
                     if (plan != null && !card.completed && !plan.paused && blocks.any { it.content.isNotBlank() })
-                        ReviewDock(vm, card, plan, hidden = scratch, done = dismiss)
+                        Surface(Modifier.widthIn(max=760.dp).padding(8.dp),shape=RoundedCornerShape(32.dp),shadowElevation=5.dp) {
+                            ReviewDock(vm,card,plan,hidden=scratch,elapsed={clock.tick();clock.elapsed()},done=dismiss)
+                        }
                 }
             }
         }

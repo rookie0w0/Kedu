@@ -26,7 +26,7 @@ class CardNavigationTest {
         ui.onNodeWithText("列表交互测试").performClick()
         awaitCard()
         ui.onNodeWithText("编辑卡片").assertDoesNotExist()
-        ui.onNodeWithText("编辑").performClick()
+        ui.onNodeWithContentDescription("编辑").performClick()
         ui.onNodeWithText("编辑卡片").assertIsDisplayed()
         ui.onNodeWithContentDescription("返回").performClick()
         awaitCard()
@@ -80,8 +80,8 @@ class CardNavigationTest {
         runBlocking(Dispatchers.IO) { vm.repo.createCard("平板编辑", null, 0) }
         ui.waitUntil(5000) { ui.onAllNodesWithText("平板编辑").fetchSemanticsNodes().isNotEmpty() }
         ui.onNodeWithText("平板编辑").performClick()
-        ui.waitUntil(5000) { ui.onAllNodesWithText("编辑").fetchSemanticsNodes().isNotEmpty() }
-        ui.onNodeWithText("编辑").performClick()
+        ui.waitUntil(5000) { ui.onAllNodesWithContentDescription("编辑").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithContentDescription("编辑").performClick()
         ui.onNodeWithText("实时预览").assertIsDisplayed()
         ui.waitUntil(5000) { ui.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size == 2 }
         val body = ui.onAllNodes(hasSetTextAction())[1]
@@ -106,6 +106,7 @@ class CardNavigationTest {
         ui.onNodeWithText("打开侧栏").performClick()
         paper.assert(hasStateDescription("1 笔"))
         ui.onNodeWithText("实时预览").performClick()
-        ui.onNodeWithContentDescription("公式").assertIsDisplayed()
+        ui.onNodeWithContentDescription("添加块").performClick()
+        ui.onNodeWithText("公式").assertExists()
     }
 }

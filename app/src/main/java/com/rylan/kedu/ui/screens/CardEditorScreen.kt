@@ -132,7 +132,7 @@ fun CardEditorScreen(
     )
     var info by remember { mutableStateOf(false) }
     if(info) card?.let { c ->
-        CardInfo(c.copy(title=title),plans,{ info=false }) { card=it; vm.updateCard(it) }
+        CardInfo(c.copy(title=title),plans,vm,{ info=false }) { card=it; vm.updateCard(it) }
     }
     fun finish() {
         card?.let { vm.updateCard(it.copy(title=title.ifBlank { "未命名" })) }
@@ -168,10 +168,7 @@ fun CardEditorScreen(
             topBar = {
                 Row(Modifier.statusBarsPadding().fillMaxWidth().padding(6.dp),verticalAlignment=Alignment.CenterVertically) {
                     IconButton({finish()}) {Icon(Icons.Outlined.Close,"返回")}
-                    IconButton({info=true}) {
-                        val mark=card?.mark ?: 0
-                        Icon(if(mark==0) Icons.Outlined.FavoriteBorder else Icons.Outlined.Favorite,"标记",tint=inks.getOrElse(mark){inks[0]})
-                    }
+                    card?.let { c -> HeartMenu(c.copy(title=title)) { card=it;vm.updateCard(it) } }
                     Text("编辑卡片",Modifier.weight(1f),maxLines=1,style=MaterialTheme.typography.titleSmall)
                     if (tablet) {
                         TextButton({ expanded = !expanded }) {
@@ -183,6 +180,7 @@ fun CardEditorScreen(
                     androidx.compose.foundation.layout.Box {
                         IconButton({menuOpen=true}) {Icon(Icons.Outlined.MoreHoriz,"更多")}
                         DropdownMenu(menuOpen,{menuOpen=false}) {
+                            DropdownMenuItem({Text("手写插入")},{ menuOpen=false; board=true })
                             DropdownMenuItem({Text("粘贴图片")},{ menuOpen=false; paste=true })
                             DropdownMenuItem({Text("键盘快捷键")},{ menuOpen=false; shortcuts=true })
                             DropdownMenuItem({Text("删除卡片")},{
@@ -192,7 +190,7 @@ fun CardEditorScreen(
                         }
                     }
                     IconButton({info=true}) { Icon(Icons.Outlined.Info,"卡片信息") }
-                    androidx.compose.material3.FilledIconButton({finish()}) {Icon(Icons.Outlined.Check,"完成编辑")}
+                    androidx.compose.material3.FilledIconButton({finish()},colors=androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(containerColor=androidx.compose.ui.graphics.Color(0xff48b69f))) {Icon(Icons.Outlined.Check,"完成编辑")}
                 }
             },
             bottomBar = {
@@ -209,13 +207,13 @@ fun CardEditorScreen(
                             IconButton({showBlocks=true}) {Icon(Icons.Outlined.Add,"添加块")}
                             IconButton({append(BlockType.TEXT)}) {Icon(Icons.Outlined.PostAdd,"文本")}
                             IconButton({append(BlockType.IMAGE)}) {Icon(Icons.Outlined.Image,"图片与胶带")}
-                            IconButton({keyboard?.hide();board=true}) {Icon(Icons.Outlined.Draw,"手写插入")}
-                            if(tablet) IconButton({paste=true}) {Icon(Icons.Outlined.ContentPaste,"粘贴图片")}
+                            if(typing) IconButton({keyboard?.hide();board=true}) {Icon(Icons.Outlined.Draw,"手写插入")}
+                            if(tablet && typing) IconButton({paste=true}) {Icon(Icons.Outlined.ContentPaste,"粘贴图片")}
                             if(tablet || !typing) IconButton({append(BlockType.DIVIDER)}) {Icon(Icons.Outlined.HorizontalRule,"分隔线")}
-                            if (tablet || typing) {
+                            if (typing) {
                                 IconButton({append(BlockType.FLIP)}) {Icon(Icons.Outlined.SwapHoriz,"翻面问答")}
                             }
-                            if (tablet) {
+                            if (tablet && typing) {
                                 IconButton({append(BlockType.MATH)}) {Icon(Icons.Outlined.Functions,"公式")}
                                 IconButton({append(BlockType.CODE)}) {Icon(Icons.Outlined.Code,"代码")}
                                 IconButton({append(BlockType.PDF)}) {Icon(Icons.Outlined.PictureAsPdf,"PDF 文档")}
@@ -269,6 +267,9 @@ fun CardEditorScreen(
                 Spacer(Modifier.height(8.dp))
 
                 blocks.forEach { block -> androidx.compose.runtime.key(block.id) {
+                    androidx.compose.material3.Surface(
+                        shape=androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                        color=MaterialTheme.colorScheme.onSurface.copy(alpha=.045f)) {
                     BlockEditor(
                         block = block,
                         clozes = clozes.filter { it.blockId == block.id },
@@ -278,6 +279,7 @@ fun CardEditorScreen(
                         onAddCloze = { s, e -> vm.addCloze(block.id, s, e) },
                         onClearClozes = { vm.clearClozes(block.id) },
                     )
+                    }
                     Spacer(Modifier.height(8.dp))
                 } }
 

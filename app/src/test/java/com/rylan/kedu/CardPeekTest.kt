@@ -25,14 +25,17 @@ class CardPeekTest {
             id
         }
         var closed = false
-        ui.setContent { CardPeek(vm, id, { closed = true }, { error("Unexpected editor") }) }
-        ui.waitUntil(5000) { ui.onAllNodesWithText("揭示答案").fetchSemanticsNodes().isNotEmpty() }
+        ui.setContent { CardPeek(vm, id, { closed = true }) }
+        ui.waitUntil(5000) { ui.onAllNodesWithContentDescription("更多").fetchSemanticsNodes().isNotEmpty() }
         ui.onNodeWithText("天文问答").assertIsDisplayed()
         ui.onNodeWithText("地球绕太阳").assertDoesNotExist()
+        ui.onNodeWithContentDescription("更多").performClick()
         ui.onNodeWithText("揭示答案").performClick()
         ui.onNodeWithText("地球绕太阳").assertIsDisplayed()
+        ui.onNodeWithContentDescription("更多").performClick()
         ui.onNodeWithText("全部盖回").performClick()
         ui.onNodeWithText("地球绕太阳").assertDoesNotExist()
+        ui.onNodeWithContentDescription("更多").performClick()
         ui.onNodeWithText("草稿").performClick()
         ui.onNodeWithContentDescription("草稿纸").assertIsDisplayed()
         ui.onNodeWithContentDescription("关闭卡片").performClick()

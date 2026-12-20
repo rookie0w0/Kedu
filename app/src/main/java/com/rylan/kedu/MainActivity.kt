@@ -92,8 +92,7 @@ private fun Root() {
     when (val o = overlay) {
         is Overlay.Home -> preview?.let { id ->
             com.rylan.kedu.ui.screens.CardPeek(vm, id,
-                close = { preview = null },
-                edit = { overlay = Overlay.Editor(id) })
+                close = { preview = null })
         } ?: Unit
         is Overlay.Editor -> {
             androidx.activity.compose.BackHandler { overlay = Overlay.Home }

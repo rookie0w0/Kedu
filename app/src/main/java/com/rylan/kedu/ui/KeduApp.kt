@@ -59,9 +59,9 @@ fun KeduApp(vm:KeduViewModel,isWide:Boolean,onOpenCard:(Long)->Unit,onCreateCard
     var sheet by rememberSaveable { mutableStateOf("") }
     val prefs=LocalContext.current.getSharedPreferences("library",0)
     val flags=remember { mutableStateMapOf<String,Boolean>().apply {
-        listOf("周一起始","启用卡片预测","点卡片直接编辑","单列布局").forEach { put(it,prefs.getBoolean(it,false)) }
+        listOf("周一起始","启用卡片预测","单列布局").forEach { put(it,prefs.getBoolean(it,false)) }
     } }
-    val open=if(flags["点卡片直接编辑"]==true) onCreateCard else onOpenCard
+    val open=onOpenCard
     val visible=remember(subset,searching,query,byCard,tree,tab,logs,today){
         when {
             searching -> subset.filter { c ->

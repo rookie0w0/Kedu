@@ -15,7 +15,7 @@ import com.rylan.kedu.ui.KeduViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ReviewDock(vm: KeduViewModel, card: Card, plan: Plan?, hidden: Boolean = false, done: () -> Unit) {
+internal fun ReviewDock(vm: KeduViewModel, card: Card, plan: Plan?, hidden: Boolean = false, elapsed: (() -> Long)? = null, done: () -> Unit) {
     val timer = remember(card.id) { StudyTimer() }
     val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     DisposableEffect(owner, timer) {
@@ -33,21 +33,21 @@ internal fun ReviewDock(vm: KeduViewModel, card: Card, plan: Plan?, hidden: Bool
         if (submitted) return
         submitted = true
         more = false
-        vm.record(card.id, stage, minutes, rating, timer.total())
+        vm.record(card.id, stage, minutes, rating, elapsed?.invoke() ?: timer.total())
         done()
     }
     Column(Modifier.widthIn(max = 760.dp).fillMaxWidth().padding(horizontal = 14.dp).padding(bottom = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(plan?.name ?: "复习", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-            TextButton({ more = true }) { Text("更多复习时间") }
+            TextButton({ more = true }) { Text("更多复习选项") }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(Triple(Rating.GOOD, "认识", 0xFF14836F), Triple(Rating.HARD, "模糊", 0xFFFFC36C),
-                Triple(Rating.AGAIN, "忘记", 0xFFC8413B)).forEach { (rating, label, tint) ->
+            listOf(Triple(Rating.GOOD, "认识", 0xFF319F89), Triple(Rating.HARD, "模糊", 0xFFFFB36A),
+                Triple(Rating.AGAIN, "忘记", 0xFFE46364)).forEach { (rating, label, tint) ->
                 val outcome = Scheduler.schedule(card, plan, rating)
                 Surface(onClick = { submit(outcome.nextStage, outcome.intervalMinutes, rating.name) },
-                    modifier = Modifier.weight(1f), shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.weight(1f), shape = RoundedCornerShape(32.dp),
                     color = Color(tint), contentColor = if (rating == Rating.HARD) Color(0xFF50310C) else Color.White) {
                     Column(Modifier.padding(vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(label, style = MaterialTheme.typography.titleMedium)
