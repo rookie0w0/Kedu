@@ -5,7 +5,7 @@ import com.rylan.kedu.data.Plan
 
 /** 复习自评结果 */
 enum class Rating {
-    /** 忘记了：重置到第一档，明天再来 */
+    /** 忘记了：重置到第一档，优先复习 */
     AGAIN,
 
     /** 模糊：间隔缩短，不推进档位 */
@@ -38,10 +38,15 @@ object Scheduler {
             Rating.HARD -> stage
             Rating.AGAIN -> 0
         }.coerceAtMost(steps.lastIndex)
+        // Whole minutes require at least three distinct positive slots.
+        val good = steps[minOf(stage + 1, steps.lastIndex)].coerceAtLeast(3)
+        val hard = (if (steps[stage] == 1440) 840 else steps[stage] * 3 / 5)
+            .coerceIn(2, good - 1)
         val minutes = when (rating) {
-            Rating.AGAIN -> minOf(1440, steps.first())
-            Rating.HARD -> if (steps[stage] == 1440) 14 * 60 else maxOf(1, steps[stage] * 3 / 5)
-            else -> steps[next]
+            Rating.AGAIN -> minOf(hard / 2, steps.first(), 1440)
+            Rating.HARD -> hard
+            Rating.GOOD -> good
+            Rating.EASY -> maxOf(good, steps[next])
         }
         return ReviewOutcome(next, now + minutes * 60000L, minutes)
     }
