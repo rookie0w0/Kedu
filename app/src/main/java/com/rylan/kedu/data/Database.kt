@@ -20,7 +20,7 @@ class Converters {
 
 @Database(
     entities = [Card::class, Block::class, Cloze::class, Tag::class, Plan::class, ReviewLog::class],
-    version = 5,
+    version = 6,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -89,6 +89,12 @@ abstract class KeduDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                insertGuide(db)
+            }
+        }
+
         fun get(context: Context): KeduDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -96,7 +102,7 @@ abstract class KeduDatabase : RoomDatabase() {
                     KeduDatabase::class.java,
                     "kedu.db",
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                     .addCallback(SeedCallback)
                     .build()
                     .also { INSTANCE = it }
@@ -106,6 +112,7 @@ abstract class KeduDatabase : RoomDatabase() {
         private object SeedCallback : Callback() {
             override fun onCreate(db: SupportSQLiteDatabase) {
                 super.onCreate(db)
+                insertGuide(db)
                 val now = System.currentTimeMillis()
                 db.execSQL(
                     "INSERT INTO plans (name, intervals, isDefault, createdAt, isTemplate) " +
