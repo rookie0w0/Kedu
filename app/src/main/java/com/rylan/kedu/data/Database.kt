@@ -92,6 +92,7 @@ abstract class KeduDatabase : RoomDatabase() {
         internal val MIGRATION_5_6 = object : Migration(5, 6) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 insertGuide(db)
+                addMemoryPlan(db)
             }
         }
 
@@ -113,10 +114,11 @@ abstract class KeduDatabase : RoomDatabase() {
             override fun onCreate(db: SupportSQLiteDatabase) {
                 super.onCreate(db)
                 insertGuide(db)
+                addMemoryPlan(db)
                 val now = System.currentTimeMillis()
                 db.execSQL(
                     "INSERT INTO plans (name, intervals, isDefault, createdAt, isTemplate) " +
-                        "VALUES ('标准曲线', '1,2,4,7,15,30', 1, $now, 1)",
+                        "VALUES ('标准曲线', '1,2,4,7,15,30', 0, $now, 1)",
                 )
                 db.execSQL(
                     "INSERT INTO plans (name, intervals, isDefault, createdAt, isTemplate) " +

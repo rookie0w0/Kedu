@@ -31,7 +31,7 @@ internal fun insertGuide(db: SupportSQLiteDatabase) {
             val start = text.indexOf(answer)
             require(start >= 0)
             db.execSQL("INSERT INTO clozes(blockId,startIndex,endIndex) VALUES(?,?,?)",
-                arrayOf(block,start,start+answer.length))
+                arrayOf<Any>(block,start,start+answer.length))
         }
     }
     section("先试一下，下划线里藏着什么？\n水在一个标准大气压下的沸点是 100 ℃。先回想，再点下划线核对答案。", answer="100 ℃")
@@ -42,4 +42,17 @@ internal fun insertGuide(db: SupportSQLiteDatabase) {
     section("04   决定下次什么时候看\n点卡片右上角 ⓘ，选择复习计划并保存。复习时先回忆，再按实际情况选「认识」「模糊」或「忘记」。按钮下方是下次间隔，也可以点「更多复习选项」自己选。")
     section("05   整理与备份\n爱心可以标记重点。底栏最右侧的菜单里能管理标签、计划和废纸篓。在「设置与备份导入」中导出备份，换设备或卸载前记得把备份存到应用外。")
     section("这张指南没有复习计划。读完后，可以点 ⓘ 里的垃圾桶把它移到废纸篓。")
+}
+
+internal const val MEMORY_NAME = "艾宾浩斯记忆曲线"
+// Stages 9–14 retain the previous Kedu example until confirmed.
+internal const val MEMORY_STEPS = "立即,30m,12h,1,2,3,5,8,13,21,30,60,90,180"
+
+internal fun addMemoryPlan(db: SupportSQLiteDatabase) {
+    // Never repoint old cards or override a user-selected custom default.
+    db.execSQL("""UPDATE plans SET isDefault=0 WHERE isTemplate=1 AND isDefault=1
+        AND name='标准曲线' AND intervals='1,2,4,7,15,30'""")
+    db.execSQL("""INSERT INTO plans(name,intervals,isDefault,isTemplate,paused,createdAt)
+        SELECT ?,?,NOT EXISTS(SELECT 1 FROM plans WHERE isDefault=1),1,0,?""",
+        arrayOf<Any>(MEMORY_NAME,MEMORY_STEPS,System.currentTimeMillis()))
 }

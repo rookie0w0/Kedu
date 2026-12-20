@@ -221,7 +221,7 @@ class KeduRepository(private val db: KeduDatabase, private val filesDir: java.io
 
     // ---------- 复习 ----------
 
-    suspend fun recordReview(cardId: Long, stage: Int, next: Long, rating: String, elapsedMs: Long = 0) = db.withTransaction {
+    suspend fun recordReview(cardId: Long, stage: Int, next: Long?, rating: String, elapsedMs: Long = 0) = db.withTransaction {
         val now = System.currentTimeMillis()
         cardDao.applyReview(cardId, stage, next, now)
         logReview(cardId, rating, now, elapsedMs)
@@ -253,7 +253,7 @@ class KeduRepository(private val db: KeduDatabase, private val filesDir: java.io
     // ---------- 清空数据 ----------
 
     /**
-     * 清空全部学习数据，但保留三个默认计划的骨架重建。
+     * 清空全部学习数据，但重建内置计划。
      *
      * 不用 clearAllTables()，因为那样连计划一起清掉，
      * 清空后新建卡片会没有可选计划，用户得手动重建。
@@ -265,7 +265,8 @@ class KeduRepository(private val db: KeduDatabase, private val filesDir: java.io
         val now = System.currentTimeMillis()
         planDao.insertAll(
             listOf(
-                Plan(isTemplate = true, name = "标准曲线", intervals = "1,2,4,7,15,30", isDefault = true, createdAt = now),
+                Plan(isTemplate = true, name = MEMORY_NAME, intervals = MEMORY_STEPS, isDefault = true, createdAt = now),
+                Plan(isTemplate = true, name = "标准曲线", intervals = "1,2,4,7,15,30", isDefault = false, createdAt = now),
                 Plan(isTemplate = true, name = "密集记忆", intervals = "1,2,3,5,8,13,21", isDefault = false, createdAt = now),
                 Plan(isTemplate = true, name = "长期巩固", intervals = "2,7,15,30,60,120", isDefault = false, createdAt = now),
             ),

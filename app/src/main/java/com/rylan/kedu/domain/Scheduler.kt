@@ -31,6 +31,27 @@ object Scheduler {
 
     fun schedule(card: Card, plan: Plan?, rating: Rating, now: Long = System.currentTimeMillis()): ReviewOutcome {
         val steps = plan?.steps ?: defaults
+        if (steps.first()==0) {
+            val stage=card.currentStage.coerceIn(steps.indices)
+            val target=(stage+1).coerceAtMost(steps.lastIndex)
+            val good=steps[target].coerceAtLeast(3)
+            val hard=(good*6/10).coerceIn(2,good-1)
+            val next=when(rating) {
+                Rating.AGAIN -> 0
+                Rating.HARD -> stage
+                Rating.GOOD -> target
+                Rating.EASY -> (target+1).coerceAtMost(steps.lastIndex)
+            }
+            if(stage==steps.lastIndex && rating in listOf(Rating.GOOD,Rating.EASY))
+                return ReviewOutcome(stage,null,0)
+            val minutes=when(rating) {
+                Rating.AGAIN -> hard/2
+                Rating.HARD -> hard
+                Rating.GOOD -> good
+                Rating.EASY -> maxOf(good,steps[next])
+            }
+            return ReviewOutcome(next,now+minutes*60000L,minutes)
+        }
         val stage = card.currentStage.coerceIn(steps.indices)
         // An early first success starts the first interval rather than skipping it.
         val early = card.reviewCount == 0 && stage == 0 && (card.nextReviewAt ?: now) > now

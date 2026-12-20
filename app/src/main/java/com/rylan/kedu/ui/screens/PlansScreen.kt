@@ -108,11 +108,14 @@ fun PlansScreen(vm: KeduViewModel, onBack: () -> Unit) {
                                     total+=minutes
                                     Row(Modifier.padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically) {
                                         Text("第 ${i+1} 次",Modifier.weight(1f))
-                                        Text("+ ${durationLabel(minutes)}",Modifier.weight(1f),color=MaterialTheme.colorScheme.primary)
-                                        Text("累计 ${elapsedLabel(total)}",Modifier.weight(1.4f),style=MaterialTheme.typography.bodySmall)
+                                        Text(if(minutes==0) "立即" else "+ ${durationLabel(minutes)}",Modifier.weight(1f),color=MaterialTheme.colorScheme.primary)
+                                        Text(if(total==0L) "开始" else "累计 ${elapsedLabel(total)}",Modifier.weight(1.4f),style=MaterialTheme.typography.bodySmall)
                                     }
                                 }
-                                Text("首档从设置计划起算，之后从实际评分起算。认识推进一档，末档循环。模糊保留档位，忘记回到首档。",style=MaterialTheme.typography.bodySmall)
+                                if(plan.steps.first()==0) {
+                                    Text("首次立即复习。认识推进一档，模糊留在当前档，忘记回到首档。末档选择认识后结束。",style=MaterialTheme.typography.bodySmall)
+                                    if(plan.isTemplate) Text("第 9–14 次为刻度示例间隔。",color=MaterialTheme.colorScheme.primary)
+                                } else Text("首档从设置计划起算，之后从实际评分起算。认识推进一档，末档循环。模糊保留档位，忘记回到首档。",style=MaterialTheme.typography.bodySmall)
                                 if (!template) TextButton({ editing = plan }) { Text("编辑间隔") }
                                 if (!plan.isDefault) Row {
                                     TextButton({ vm.setDefaultPlan(plan.id) }) { Text("设为默认") }
@@ -164,7 +167,7 @@ private fun AddPlanDialog(
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if(plan==null) TextButton({
                     name="间隔复习 · 由短到长"
-                    intervals="5m,30m,12h,1,2,3,5,8,13,21,30,60,90,180"
+                    intervals=com.rylan.kedu.data.MEMORY_STEPS
                 }) { Text("套用 14 档间隔示例") }
                 OutlinedTextField(
                     value = name,

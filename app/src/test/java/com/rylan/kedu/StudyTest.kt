@@ -31,7 +31,8 @@ class StudyTest {
 
     @Test fun defaultsAreTemplates() = runBlocking {
         val plans = KeduDatabase.get(context).planDao().getAllOnce()
-        assertEquals(3, plans.count { it.isTemplate })
+        assertEquals(4, plans.count { it.isTemplate })
+        assertEquals(MEMORY_NAME,plans.single {it.isDefault}.name)
         assertEquals(0, plans.count { !it.isTemplate })
         assertEquals(1, plans.count { it.isDefault })
     }

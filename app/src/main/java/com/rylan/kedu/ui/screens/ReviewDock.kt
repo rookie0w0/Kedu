@@ -51,7 +51,7 @@ internal fun ReviewDock(vm: KeduViewModel, card: Card, plan: Plan?, hidden: Bool
                     color = Color(tint), contentColor = if (rating == Rating.HARD) Color(0xFF50310C) else Color.White) {
                     Column(Modifier.padding(vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(label, style = MaterialTheme.typography.titleMedium)
-                        Text("+ " + durationLabel(outcome.intervalMinutes), style = MaterialTheme.typography.bodySmall)
+                        Text(if(outcome.nextReviewAt==null) "完成计划" else "+ " + durationLabel(outcome.intervalMinutes), style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }

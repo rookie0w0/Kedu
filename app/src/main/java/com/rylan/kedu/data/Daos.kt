@@ -72,6 +72,7 @@ interface CardDao {
         UPDATE cards SET
             currentStage = :stage,
             nextReviewAt = :next,
+            completed = CASE WHEN :next IS NULL THEN 1 ELSE 0 END,
             reviewCount = reviewCount + 1,
             lastReviewedAt = :now
         WHERE id = :id

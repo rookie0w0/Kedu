@@ -44,9 +44,10 @@ fun CardInfo(card:Card,plans:List<Plan>,vm:com.rylan.kedu.ui.KeduViewModel,dismi
             }
             val steps=active?.steps.orEmpty()
             val stage=card.currentStage.coerceIn(0,steps.lastIndex.coerceAtLeast(0))
-            Text(active?.let { "${it.name}   ·   第 ${stage+1} / ${steps.size} 档" } ?: "无复习计划")
+            val progress=if(card.completed) steps.size else if(steps.firstOrNull()==0) stage else stage+1
+            Text(active?.let { "${it.name}   ·   $progress / ${steps.size}" } ?: "无复习计划")
             if(active!=null && !card.completed && !active.paused) {
-                LinearProgressIndicator(progress={ (stage+1f)/steps.size },modifier=Modifier.fillMaxWidth().padding(vertical=10.dp))
+                LinearProgressIndicator(progress={ progress.toFloat()/steps.size },modifier=Modifier.fillMaxWidth().padding(vertical=10.dp))
                 Text("下次复习   "+date(card.nextReviewAt))
                 Text("预计到达末档   "+date(card.nextReviewAt?.plus(steps.drop(stage+1).sumOf {it.toLong()}*60000L)),
                     style=MaterialTheme.typography.bodySmall)
@@ -68,7 +69,7 @@ fun CardInfo(card:Card,plans:List<Plan>,vm:com.rylan.kedu.ui.KeduViewModel,dismi
             }
             Button({
                 val chosen=plans.find {it.id==plan}
-                val changed=card.planId!=chosen?.id
+                val changed=card.planId!=chosen?.id || (card.completed && !completed && card.nextReviewAt==null)
                 save(card.copy(mark=mark,isFavorite=mark!=0,folder=folder.trim(),completed=completed,
                     planId=chosen?.id,currentStage=if(changed) 0 else card.currentStage,
                     nextReviewAt=if(changed) chosen?.let {Scheduler.initialReviewAt(it)} else card.nextReviewAt))
