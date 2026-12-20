@@ -112,10 +112,10 @@ fun Board(cards:List<Card>, previews:Map<Long,List<LibraryBlock>>, tree:TagTree,
             Surface({open(c.id)},shape=RoundedCornerShape(20.dp),shadowElevation=1.dp) {
                 Column(Modifier.then(if(grid) Modifier.height(246.dp) else Modifier).padding(14.dp)) {
                     Row {
-                        Text(c.title,Modifier.weight(1f),fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
+                        Text(c.title.ifBlank { "未命名" },Modifier.weight(1f),fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
                         if(c.mark in 1..7) Icon(Icons.Filled.Favorite,hearts[c.mark],Modifier.size(17.dp),inks[c.mark])
                     }
-                    if(grid) HorizontalDivider(Modifier.padding(vertical=8.dp))
+                    if(grid) HorizontalDivider(Modifier.padding(vertical=9.dp),color=MaterialTheme.colorScheme.outlineVariant.copy(alpha=.5f))
                     val accent=MaterialTheme.colorScheme.primary
                     val source=previews[c.id]
                     val summary=remember(source,accent) {
@@ -138,7 +138,11 @@ fun Board(cards:List<Card>, previews:Map<Long,List<LibraryBlock>>, tree:TagTree,
                     if(meta.isNotEmpty()) Text("# $meta",maxLines=1,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary)
                     val status=c.status(plans)
                     val footer=if(status=="正常复习") plans[c.planId]?.name.orEmpty()+" · "+c.reviewCount+" 次" else status
-                    Text("◎ $footer",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1)
+                    val due=status=="正常复习" && (c.nextReviewAt ?: Long.MAX_VALUE)<=System.currentTimeMillis()
+                    Text(if(due) "● 待复习 · ${c.reviewCount} 次" else "◎ $footer",
+                        Modifier.padding(top=4.dp),style=MaterialTheme.typography.labelMedium,
+                        color=if(due) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1)
+
                 }
             }
         }

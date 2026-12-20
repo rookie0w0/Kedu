@@ -125,10 +125,15 @@ fun KeduApp(vm:KeduViewModel,isWide:Boolean,onOpenCard:(Long)->Unit,onCreateCard
                     if(!searching && tab=="卡片" && filter.count==0) TextButton({sheet="新建"}) {Text("创建第一张卡片")}
                 }
                 else -> {
-                    if(!searching && tab=="今日") Button({onOpenReview(today.map {it.id}.toSet())},Modifier.padding(horizontal=16.dp).fillMaxWidth()) {
-                        Text("开始复习 · ${today.size} 张")
+                    if(!searching && tab=="今日") Row(Modifier.fillMaxWidth().padding(horizontal=18.dp),
+                        verticalAlignment=Alignment.CenterVertically) {
+                        Text("待复习 · ${today.size} 张",Modifier.weight(1f),color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        FilledTonalButton({onOpenReview(today.map {it.id}.toSet())}) {
+                            Icon(Icons.Outlined.PlayArrow,null)
+                            Text("开始复习")
+                        }
                     }
-                    key(tab,searching) { Board(visible,byCard,tree,planMap,!searching && tab=="卡片" && flags["单列布局"]!=true,isWide,open) }
+                    key(tab,searching) { Board(visible,byCard,tree,planMap,!searching && tab in listOf("卡片","今日") && flags["单列布局"]!=true,isWide,open) }
                 }
             }
         }
@@ -149,8 +154,10 @@ fun KeduApp(vm:KeduViewModel,isWide:Boolean,onOpenCard:(Long)->Unit,onCreateCard
         }
     }
     when(sheet) {
-        "新建" -> NewCardDialog(tags,plans,{sheet=""}) { title,tag,plan ->
-            sheet=""; vm.createCard(title,tag,plan,onCreateCard)
+        "新建" -> LaunchedEffect(Unit) {
+            val id=vm.repo.createCard("",filter.tag,null)
+            sheet=""
+            onCreateCard(id)
         }
         "过滤" -> ModalBottomSheet({sheet=""},sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)) {
             Filters(filter,cards,tree){ filter=it; sheet="" }
