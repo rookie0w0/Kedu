@@ -10,6 +10,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -79,7 +81,7 @@ internal fun ClockButton(clock:DetailClock) {
     var settings by remember {mutableStateOf(false)}
     Box {
         Glass {
-            TextButton({menu=true},contentPadding=PaddingValues(horizontal=6.dp),modifier=Modifier.height(42.dp)) {
+            TextButton({menu=true},contentPadding=PaddingValues(horizontal=6.dp),modifier=Modifier.height(42.dp).semantics { contentDescription="计时器" }) {
                 Text(time(clock.elapsed()),color=MaterialTheme.colorScheme.onSurface,maxLines=1)
             }
         }

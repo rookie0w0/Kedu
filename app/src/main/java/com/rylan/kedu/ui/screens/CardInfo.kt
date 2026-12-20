@@ -22,7 +22,7 @@ import java.time.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CardInfo(card:Card,plans:List<Plan>,vm:com.rylan.kedu.ui.KeduViewModel,dismiss:()->Unit,save:(Card)->Unit) {
+fun CardInfo(card:Card,plans:List<Plan>,vm:com.rylan.kedu.ui.KeduViewModel,dismiss:()->Unit,onDeleted:()->Unit={},save:(Card)->Unit) {
     var mark by rememberSaveable { mutableIntStateOf(card.mark) }
     var folder by rememberSaveable { mutableStateOf(card.folder) }
     var plan by rememberSaveable { mutableStateOf(card.planId) }
@@ -34,7 +34,7 @@ fun CardInfo(card:Card,plans:List<Plan>,vm:com.rylan.kedu.ui.KeduViewModel,dismi
     val active=plans.firstOrNull {it.id==card.planId}
     fun date(t:Long?)=t?.let { java.text.SimpleDateFormat("yyyy/MM/dd HH:mm",java.util.Locale.CHINA).format(java.util.Date(it)) } ?: "暂无记录"
     if(deleting) AlertDialog(onDismissRequest={deleting=false},title={Text("移至废纸篓？")},
-        confirmButton={TextButton({vm.deleteCard(card.id);dismiss()}){Text("确认删除")}},
+        confirmButton={TextButton({vm.deleteCard(card.id);dismiss();onDeleted()}){Text("确认删除")}},
         dismissButton={TextButton({deleting=false}){Text("取消")}})
     ModalBottomSheet(dismiss,sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)) {
         Column(Modifier.padding(horizontal=18.dp).navigationBarsPadding().imePadding().verticalScroll(rememberScrollState())) {

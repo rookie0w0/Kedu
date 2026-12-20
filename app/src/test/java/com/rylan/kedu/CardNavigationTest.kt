@@ -109,4 +109,53 @@ class CardNavigationTest {
         ui.onNodeWithContentDescription("添加块").performClick()
         ui.onNodeWithText("公式").assertExists()
     }
+
+    @Test @Config(qualifiers="w390dp-h844dp",sdk=[36])
+    fun todayReturnsToSameTabAndPersistsRating() {
+        val vm=KeduViewModel(ui.activity.application)
+        val id=runBlocking(Dispatchers.IO) {
+            val plan=vm.repo.createPlan("短时","30分钟")
+            val id=vm.repo.createCard("今日卡片",null,plan)
+            vm.repo.updateCard(vm.repo.getCard(id)!!.copy(nextReviewAt=1L))
+            val body=vm.repo.loadDetail(id)!!.blocks.first()
+            vm.repo.updateBlock(body.copy(content="只读内容"))
+            id
+        }
+        ui.onNodeWithContentDescription("今日").performClick()
+        try {
+            fun open() {
+                ui.waitUntil(5000){ui.onAllNodesWithText("今日卡片").fetchSemanticsNodes().size==1}
+                ui.onNodeWithText("今日卡片").performClick()
+                ui.waitUntil(5000){ui.onAllNodesWithContentDescription("关闭卡片").fetchSemanticsNodes().isNotEmpty()}
+                ui.onAllNodes(hasSetTextAction()).assertCountEquals(0)
+            }
+            open()
+            ui.onNodeWithContentDescription("计时器").performClick()
+            ui.onNodeWithText("查看用时").assertIsDisplayed()
+            ui.onNodeWithText("关闭计时").performClick()
+            ui.onNodeWithContentDescription("计时器").performClick()
+            ui.onNodeWithText("开启计时").performClick()
+            ui.onNodeWithContentDescription("标记").performClick()
+            ui.onNodeWithText("红色").performClick()
+            ui.onNodeWithContentDescription("关闭卡片").performClick()
+            ui.waitForIdle()
+            ui.onNodeWithText("今日").assertIsDisplayed()
+            open()
+            ui.onNodeWithContentDescription("编辑").performClick()
+            ui.onNodeWithContentDescription("完成编辑").performClick()
+            ui.onNodeWithContentDescription("关闭卡片").assertIsDisplayed()
+            val start=System.currentTimeMillis()
+            ui.onNodeWithText("模糊").performClick()
+            ui.waitUntil(5000) {runBlocking(Dispatchers.IO){vm.repo.getCard(id)!!.reviewCount==1}}
+            val saved=runBlocking(Dispatchers.IO){vm.repo.getCard(id)!!}
+            Assert.assertEquals(1,saved.mark)
+            Assert.assertTrue(saved.nextReviewAt!! in (start+1080000)..(System.currentTimeMillis()+1080000))
+        } finally {
+            runBlocking(Dispatchers.IO) {
+                val plan=vm.repo.getCard(id)?.planId
+                vm.repo.hardDeleteCard(id)
+                if(plan!=null) vm.repo.deletePlan(plan)
+            }
+        }
+    }
 }

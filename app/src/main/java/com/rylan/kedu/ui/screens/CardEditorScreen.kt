@@ -132,7 +132,7 @@ fun CardEditorScreen(
     )
     var info by remember { mutableStateOf(false) }
     if(info) card?.let { c ->
-        CardInfo(c.copy(title=title),plans,vm,{ info=false }) { card=it; vm.updateCard(it) }
+        CardInfo(c.copy(title=title),plans,vm,{ info=false },onDeleted=onBack) { card=it; vm.updateCard(it) }
     }
     fun finish() {
         card?.let { vm.updateCard(it.copy(title=title.ifBlank { "未命名" })) }
@@ -167,8 +167,10 @@ fun CardEditorScreen(
         Scaffold(
             topBar = {
                 Row(Modifier.statusBarsPadding().fillMaxWidth().padding(6.dp),verticalAlignment=Alignment.CenterVertically) {
-                    IconButton({finish()}) {Icon(Icons.Outlined.Close,"返回")}
-                    card?.let { c -> HeartMenu(c.copy(title=title)) { card=it;vm.updateCard(it) } }
+                    Glass { IconButton({finish()},Modifier.size(42.dp)) {Icon(Icons.Outlined.Close,"返回")} }
+                    Spacer(Modifier.width(5.dp))
+                    Glass { card?.let { c -> HeartMenu(c.copy(title=title)) { card=it;vm.updateCard(it) } } }
+                    Spacer(Modifier.width(6.dp))
                     Text("编辑卡片",Modifier.weight(1f),maxLines=1,style=MaterialTheme.typography.titleSmall)
                     if (tablet) {
                         TextButton({ expanded = !expanded }) {
@@ -177,6 +179,7 @@ fun CardEditorScreen(
                             Text(if (split) "专注编辑" else "打开侧栏")
                         }
                     }
+                    Glass {
                     androidx.compose.foundation.layout.Box {
                         IconButton({menuOpen=true}) {Icon(Icons.Outlined.MoreHoriz,"更多")}
                         DropdownMenu(menuOpen,{menuOpen=false}) {
@@ -190,6 +193,8 @@ fun CardEditorScreen(
                         }
                     }
                     IconButton({info=true}) { Icon(Icons.Outlined.Info,"卡片信息") }
+                    }
+                    Spacer(Modifier.width(5.dp))
                     androidx.compose.material3.FilledIconButton({finish()},colors=androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(containerColor=androidx.compose.ui.graphics.Color(0xff48b69f))) {Icon(Icons.Outlined.Check,"完成编辑")}
                 }
             },
@@ -245,7 +250,7 @@ fun CardEditorScreen(
                     },
                     placeholder = { Text("卡片标题") },
                     textStyle = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.onSurface.copy(alpha=.045f),androidx.compose.foundation.shape.RoundedCornerShape(14.dp)),
                 )
 
                 if (tags.isNotEmpty()) {

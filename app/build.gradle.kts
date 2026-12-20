@@ -16,9 +16,9 @@ android {
         applicationId = "com.rylan.kedu"
         minSdk = 26
         targetSdk = 36
-        versionCode = 7
+        versionCode = 8
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionName = "0.6.1"
+        versionName = "0.7.0"
     }
 
     buildTypes {
