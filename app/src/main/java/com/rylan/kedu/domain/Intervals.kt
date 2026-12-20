@@ -27,3 +27,9 @@ fun durationLabel(minutes: Int) = when {
     minutes % 60 == 0 -> "${minutes / 60} 小时"
     else -> "$minutes 分钟"
 }
+
+fun elapsedLabel(minutes:Long) = listOfNotNull(
+    (minutes/1440).takeIf {it>0}?.let { "${it}天" },
+    (minutes%1440/60).takeIf {it>0}?.let { "${it}小时" },
+    (minutes%60).takeIf {it>0}?.let { "${it}分钟" }
+).joinToString("")

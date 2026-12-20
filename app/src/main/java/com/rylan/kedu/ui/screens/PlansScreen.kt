@@ -101,10 +101,18 @@ fun PlansScreen(vm: KeduViewModel, onBack: () -> Unit) {
                                     Text("暂停此计划下的复习", Modifier.weight(1f))
                                     androidx.compose.material3.Switch(plan.paused, { vm.updatePlan(plan.copy(paused = it)) })
                                 }
+                                Text("按时复习且每次选择「认识」时",style=MaterialTheme.typography.labelLarge,
+                                    color=MaterialTheme.colorScheme.primary)
+                                var total=0L
                                 plan.steps.forEachIndexed { i, minutes ->
-                                    Text("●   第 ${i + 1} 次     ${if (i == 0) "新建" else "上次复习"}后 ${durationLabel(minutes)}",
-                                        Modifier.padding(vertical = 6.dp), style = MaterialTheme.typography.bodyMedium)
+                                    total+=minutes
+                                    Row(Modifier.padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically) {
+                                        Text("第 ${i+1} 次",Modifier.weight(1f))
+                                        Text("+ ${durationLabel(minutes)}",Modifier.weight(1f),color=MaterialTheme.colorScheme.primary)
+                                        Text("累计 ${elapsedLabel(total)}",Modifier.weight(1.4f),style=MaterialTheme.typography.bodySmall)
+                                    }
                                 }
+                                Text("首档从设置计划起算，之后从实际评分起算。认识推进一档，末档循环。模糊保留档位，忘记回到首档。",style=MaterialTheme.typography.bodySmall)
                                 if (!template) TextButton({ editing = plan }) { Text("编辑间隔") }
                                 if (!plan.isDefault) Row {
                                     TextButton({ vm.setDefaultPlan(plan.id) }) { Text("设为默认") }
@@ -154,6 +162,10 @@ private fun AddPlanDialog(
         title = { Text(if (plan == null) "新建复习计划" else "编辑计划") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if(plan==null) TextButton({
+                    name="间隔复习 · 由短到长"
+                    intervals="5m,30m,12h,1,2,3,5,8,13,21,30,60,90,180"
+                }) { Text("套用 14 档间隔示例") }
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
@@ -171,7 +183,7 @@ private fun AddPlanDialog(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Text(
-                    "例如 30分钟,12小时,1,2,4。纯数字按天计算，间隔从上次复习起算。",
+                    "m 为分钟，h 为小时，纯数字为天。各档间隔依次累加。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.outline,
                 )

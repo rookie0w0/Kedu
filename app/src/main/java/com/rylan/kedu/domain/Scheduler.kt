@@ -32,14 +32,17 @@ object Scheduler {
     fun schedule(card: Card, plan: Plan?, rating: Rating, now: Long = System.currentTimeMillis()): ReviewOutcome {
         val steps = plan?.steps ?: defaults
         val stage = card.currentStage.coerceIn(steps.indices)
+        // An early first success starts the first interval rather than skipping it.
+        val early = card.reviewCount == 0 && stage == 0 && (card.nextReviewAt ?: now) > now
+        val remembered = if (early) 0 else minOf(stage + 1, steps.lastIndex)
         val next = when (rating) {
-            Rating.GOOD -> stage + 1
-            Rating.EASY -> stage + 2
+            Rating.GOOD -> remembered
+            Rating.EASY -> remembered + 1
             Rating.HARD -> stage
             Rating.AGAIN -> 0
         }.coerceAtMost(steps.lastIndex)
         // Whole minutes require at least three distinct positive slots.
-        val good = steps[minOf(stage + 1, steps.lastIndex)].coerceAtLeast(3)
+        val good = steps[remembered].coerceAtLeast(3)
         val hard = (if (steps[stage] == 1440) 840 else steps[stage] * 3 / 5)
             .coerceIn(2, good - 1)
         val minutes = when (rating) {
