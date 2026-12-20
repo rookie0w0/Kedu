@@ -155,7 +155,7 @@ fun KeduApp(vm:KeduViewModel,isWide:Boolean,onOpenCard:(Long)->Unit,onCreateCard
     }
     when(sheet) {
         "新建" -> LaunchedEffect(Unit) {
-            val id=vm.repo.createCard("",filter.tag,null)
+            val id=vm.repo.createCard("",filter.tag,null,drafting=true)
             sheet=""
             onCreateCard(id)
         }
@@ -164,7 +164,8 @@ fun KeduApp(vm:KeduViewModel,isWide:Boolean,onOpenCard:(Long)->Unit,onCreateCard
         }
         "更多" -> ModalBottomSheet({sheet=""},sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal=20.dp).navigationBarsPadding()) {
-                flags.keys.sorted().forEach { name ->
+                Text("显示偏好",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary)
+                listOf("单列布局","周一起始","启用卡片预测").forEach { name ->
                     val checked=flags[name]==true
                     Row(Modifier.fillMaxWidth().clickable {
                         flags[name]=!checked; prefs.edit().putBoolean(name,!checked).apply()
@@ -172,9 +173,13 @@ fun KeduApp(vm:KeduViewModel,isWide:Boolean,onOpenCard:(Long)->Unit,onCreateCard
                         Text(name,Modifier.weight(1f)); Switch(checked,null)
                     }
                 }
-                HorizontalDivider()
-                listOf("计划","标签","废纸篓","最近浏览","随机抽卡","设置与备份导入").forEach { name ->
-                    DropdownMenuItem({Text(name)},enabled=name!="随机抽卡" || visible.isNotEmpty(),onClick={
+                HorizontalDivider(Modifier.padding(vertical=10.dp))
+                Text("卡片管理",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary)
+                val shortcuts=listOf("计划" to Icons.Outlined.EventNote,"标签" to Icons.Outlined.Label,
+                    "最近浏览" to Icons.Outlined.History,"随机抽卡" to Icons.Outlined.Shuffle,
+                    "废纸篓" to Icons.Outlined.DeleteOutline,"设置与备份导入" to Icons.Outlined.Settings)
+                shortcuts.forEach { (name,icon) ->
+                    DropdownMenuItem({Text(name)},leadingIcon={Icon(icon,null)},enabled=name!="随机抽卡" || visible.isNotEmpty(),onClick={
                         sheet=""
                         when(name) {
                             "计划" -> onOpenPlans()

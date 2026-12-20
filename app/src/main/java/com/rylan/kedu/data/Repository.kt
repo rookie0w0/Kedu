@@ -51,14 +51,15 @@ class KeduRepository(private val db: KeduDatabase, private val filesDir: java.io
         title: String,
         tagId: Long?,
         planId: Long?,
+        drafting: Boolean = false,
     ): Long {
         val plan = if (planId == null) planDao.getDefault() else planDao.getById(planId)
         val now = System.currentTimeMillis()
         val card = Card(
-            title = title.ifBlank { "未命名" },
+            title = if(drafting) title else title.ifBlank { "未命名" },
             tagId = tagId,
             planId = plan?.id,
-            nextReviewAt = plan?.let { com.rylan.kedu.domain.Scheduler.initialReviewAt(it, now) },
+            nextReviewAt = if(drafting) null else plan?.let { com.rylan.kedu.domain.Scheduler.initialReviewAt(it, now) },
             createdAt = now,
         )
         val id = cardDao.insert(card)

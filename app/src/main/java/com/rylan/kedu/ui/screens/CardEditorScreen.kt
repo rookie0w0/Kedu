@@ -118,7 +118,7 @@ fun CardEditorScreen(
     LaunchedEffect(cardId) {
         vm.repo.getCard(cardId)?.let {
             card = it
-            title = if(creating && it.title=="未命名") "" else it.title
+            title = it.title
         }
     }
 
@@ -146,13 +146,22 @@ fun CardEditorScreen(
         if(leaving) return
         val current=card ?: return
         leaving=true
+        if(!creating) {
+            vm.updateCard(current.copy(title=title.trim().ifBlank { "未命名" }))
+            onBack()
+            return
+        }
         scope.launch {
             val saved=vm.repo.loadDetail(cardId)
             if(creating && title.isBlank() && saved!=null &&
                 saved.blocks.all { it.type==BlockType.TEXT && it.content.isBlank() }) {
                 vm.repo.hardDeleteCard(cardId)
             } else {
-                vm.repo.updateCard(current.copy(title=title.trim().ifBlank { "未命名" }))
+                val chosen=current.planId?.let { vm.repo.getPlan(it) }
+                vm.repo.updateCard(current.copy(
+                    title=title.trim().ifBlank { "未命名" },
+                    nextReviewAt=chosen?.let {com.rylan.kedu.domain.Scheduler.initialReviewAt(it)}
+                ))
             }
             onBack()
         }
@@ -204,6 +213,8 @@ fun CardEditorScreen(
         val split = tablet && expanded
         CompositionLocalProvider(LocalActions provides actions) {
         Scaffold(
+            containerColor=if(MaterialTheme.colorScheme.background.red>.6f)
+                androidx.compose.ui.graphics.Color(0xffedeff2) else MaterialTheme.colorScheme.background,
             topBar = {
                 Row(Modifier.statusBarsPadding().fillMaxWidth().padding(6.dp),verticalAlignment=Alignment.CenterVertically) {
                     Glass { IconButton({finish()},Modifier.size(42.dp)) {Icon(Icons.Outlined.Close,"返回")} }
@@ -248,21 +259,23 @@ fun CardEditorScreen(
                             }
                             IconButton({actions.value=null}) {Icon(Icons.Outlined.Close,"收起排版")}
                         } else {
+                            Row(Modifier.weight(1f,false).horizontalScroll(rememberScrollState())) {
                             IconButton({showBlocks=true}) {Icon(Icons.Outlined.Add,"添加块")}
                             IconButton({if(newBlank && blocks.isNotEmpty()) introduceBody=true else append(BlockType.TEXT)}) {Icon(Icons.Outlined.PostAdd,"文本")}
                             IconButton({append(BlockType.IMAGE)}) {Icon(Icons.Outlined.Image,"图片与胶带")}
                             if(typing) IconButton({keyboard?.hide();board=true}) {Icon(Icons.Outlined.Draw,"手写插入")}
                             if(tablet && typing) IconButton({paste=true}) {Icon(Icons.Outlined.ContentPaste,"粘贴图片")}
                             if(tablet || !typing) IconButton({append(BlockType.DIVIDER)}) {Icon(Icons.Outlined.HorizontalRule,"分隔线")}
-                            if (typing && tablet) {
+                            if (typing) {
                                 IconButton({append(BlockType.FLIP)}) {Icon(Icons.Outlined.SwapHoriz,"翻面问答")}
                             }
-                            if (tablet && typing) {
+                            if (typing) {
                                 IconButton({append(BlockType.MATH)}) {Icon(Icons.Outlined.Functions,"公式")}
                                 IconButton({append(BlockType.CODE)}) {Icon(Icons.Outlined.Code,"代码")}
                                 IconButton({append(BlockType.PDF)}) {Icon(Icons.Outlined.PictureAsPdf,"PDF 文档")}
                                 IconButton({append(BlockType.SCAN)}) {Icon(Icons.Outlined.DocumentScanner,"文档扫描")}
                                 IconButton({append(BlockType.ATTACHMENT)}) {Icon(Icons.Outlined.AttachFile,"文件附件")}
+                            }
                             }
                             if(typing) {
                                 IconButton({keyboard?.hide()}) {Icon(Icons.Outlined.KeyboardHide,"收起键盘")}
@@ -281,14 +294,14 @@ fun CardEditorScreen(
                     .fillMaxSize().verticalScroll(scroll).padding(vertical = 8.dp),
             ) {
                 androidx.compose.material3.TextField(
-            colors = paperColors(),
+                    colors = paperColors(),
                     value = title,
                     onValueChange = {
                         title = it
                         card?.let { c -> vm.updateCard(c.copy(title = it)) }
                     },
                     enabled=card!=null,
-                    singleLine=true,
+                    singleLine=creating,
                     keyboardOptions=KeyboardOptions(imeAction=ImeAction.Next),
                     keyboardActions=KeyboardActions(onNext={introduceBody=true}),
                     placeholder = { if(!creating) Text("卡片标题") },

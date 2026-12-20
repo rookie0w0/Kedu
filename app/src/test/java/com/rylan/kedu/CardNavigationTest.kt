@@ -158,4 +158,34 @@ class CardNavigationTest {
             }
         }
     }
+
+    @Test @Config(qualifiers="w390dp-h844dp",sdk=[36])
+    fun plusStartsFocusedEditorAndEmptyExitDoesNotCreateCard() {
+        val vm=KeduViewModel(ui.activity.application)
+        fun ids()=runBlocking(Dispatchers.IO){ vm.repo.allCardsOnce().map {it.id}.toSet() }
+        val initial=ids()
+        fun start() {
+            ui.onNodeWithContentDescription("新建卡片").performClick()
+            ui.waitUntil(5000){ui.onAllNodes(hasSetTextAction() and isFocused()).fetchSemanticsNodes().size==1}
+            ui.onAllNodes(hasSetTextAction()).assertCountEquals(1)
+            ui.onNodeWithText("创建").assertDoesNotExist()
+        }
+        start()
+        ui.onNodeWithContentDescription("返回").performClick()
+        ui.waitUntil(5000){ids()==initial && ui.onAllNodesWithContentDescription("完成编辑").fetchSemanticsNodes().isEmpty()}
+        start()
+        val draft=runBlocking(Dispatchers.IO){vm.repo.allCardsOnce().single {it.id !in initial}}
+        Assert.assertNull(draft.nextReviewAt)
+        ui.onNode(hasSetTextAction() and isFocused()).performTextInput("直接新建测试")
+        val savedAt=System.currentTimeMillis()
+        ui.onNodeWithContentDescription("完成编辑").performClick()
+        ui.waitUntil(5000){ui.onAllNodesWithContentDescription("完成编辑").fetchSemanticsNodes().isEmpty()}
+        ui.onNodeWithText("直接新建测试").assertIsDisplayed()
+        runBlocking(Dispatchers.IO) {
+            val saved=vm.repo.getCard(draft.id)!!
+            val plan=vm.repo.getPlan(saved.planId!!)!!
+            Assert.assertTrue(saved.nextReviewAt!! >= com.rylan.kedu.domain.Scheduler.initialReviewAt(plan,savedAt))
+            vm.repo.hardDeleteCard(draft.id)
+        }
+    }
 }

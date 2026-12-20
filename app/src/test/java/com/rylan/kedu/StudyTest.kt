@@ -52,7 +52,11 @@ class StudyTest {
         val id = repo.createCard("生物", null, plan)
         val p = repo.getPlan(plan)!!
         assertEquals(1800000L, Scheduler.initialReviewAt(p, 0))
-        assertEquals(720, Scheduler.schedule(repo.getCard(id)!!, p, Rating.GOOD).intervalMinutes)
+        val newCard=repo.getCard(id)!!
+        val due=requireNotNull(newCard.nextReviewAt)
+        assertEquals(30,Scheduler.schedule(newCard,p,Rating.GOOD,due-1).intervalMinutes)
+        assertEquals(720,Scheduler.schedule(newCard,p,Rating.GOOD,due).intervalMinutes)
+        assertEquals(720,Scheduler.schedule(newCard,p,Rating.GOOD,due+1).intervalMinutes)
         repo.recordReview(id, 1, 10, "GOOD")
         assertEquals(1, db.cardDao().countDueOnce(11))
         repo.updatePlan(p.copy(paused = true))
