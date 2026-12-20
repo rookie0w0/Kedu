@@ -64,6 +64,12 @@ import com.rylan.kedu.ui.Glass
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.input.key.*
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
@@ -80,6 +86,7 @@ private val LocalActions = compositionLocalOf<MutableState<SelectionActions?>> {
 fun CardEditorScreen(
     vm: KeduViewModel,
     cardId: Long,
+    creating: Boolean = false,
     onBack: () -> Unit,
 ) {
     val content by remember(cardId) { vm.repo.observeBlocksWithClozes(cardId) }
@@ -111,7 +118,7 @@ fun CardEditorScreen(
     LaunchedEffect(cardId) {
         vm.repo.getCard(cardId)?.let {
             card = it
-            title = it.title
+            title = if(creating && it.title=="未命名") "" else it.title
         }
     }
 
@@ -134,15 +141,47 @@ fun CardEditorScreen(
     if(info) card?.let { c ->
         CardInfo(c.copy(title=title),plans,vm,{ info=false },onDeleted=onBack) { card=it; vm.updateCard(it) }
     }
+    var leaving by remember { mutableStateOf(false) }
     fun finish() {
-        card?.let { vm.updateCard(it.copy(title=title.ifBlank { "未命名" })) }
-        onBack()
+        if(leaving) return
+        val current=card ?: return
+        leaving=true
+        scope.launch {
+            val saved=vm.repo.loadDetail(cardId)
+            if(creating && title.isBlank() && saved!=null &&
+                saved.blocks.all { it.type==BlockType.TEXT && it.content.isBlank() }) {
+                vm.repo.hardDeleteCard(cardId)
+            } else {
+                vm.repo.updateCard(current.copy(title=title.trim().ifBlank { "未命名" }))
+            }
+            onBack()
+        }
     }
+    androidx.activity.compose.BackHandler { finish() }
+    val titleFocus=remember { FocusRequester() }
+    val newBlank=creating && title.isBlank() && blocks.size<=1 &&
+        blocks.all { it.type==BlockType.TEXT && it.content.isBlank() }
+    var introduceBody by remember { mutableStateOf(false) }
+    var bodyShown by rememberSaveable { mutableStateOf(false) }
     val actions=remember { mutableStateOf<SelectionActions?>(null) }
     val keyboard=androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val typing=WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current)>0
     val focus = LocalFocusManager.current
-    var expanded by rememberSaveable { mutableStateOf(true) }
+    LaunchedEffect(card!=null) {
+        if(creating && card!=null && title.isEmpty()) {
+            titleFocus.requestFocus()
+            keyboard?.show()
+        }
+    }
+    LaunchedEffect(introduceBody) {
+        if(introduceBody) {
+            withFrameNanos { }
+            bodyShown=true
+            focus.moveFocus(FocusDirection.Next)
+            introduceBody=false
+        }
+    }
+    var expanded by rememberSaveable { mutableStateOf(!creating) }
     var scratch by rememberSaveable { mutableStateOf(false) }
     val session = remember(cardId) { ScratchSession() }
     var fraction by rememberSaveable { mutableFloatStateOf(.52f) }
@@ -171,7 +210,7 @@ fun CardEditorScreen(
                     Spacer(Modifier.width(5.dp))
                     Glass { card?.let { c -> HeartMenu(c.copy(title=title)) { card=it;vm.updateCard(it) } } }
                     Spacer(Modifier.width(6.dp))
-                    Text("编辑卡片",Modifier.weight(1f),maxLines=1,style=MaterialTheme.typography.titleSmall)
+                    if(creating) Spacer(Modifier.weight(1f)) else Text("编辑卡片",Modifier.weight(1f),maxLines=1,style=MaterialTheme.typography.titleSmall)
                     if (tablet) {
                         TextButton({ expanded = !expanded }) {
                             Icon(Icons.Outlined.VerticalSplit, null)
@@ -210,12 +249,12 @@ fun CardEditorScreen(
                             IconButton({actions.value=null}) {Icon(Icons.Outlined.Close,"收起排版")}
                         } else {
                             IconButton({showBlocks=true}) {Icon(Icons.Outlined.Add,"添加块")}
-                            IconButton({append(BlockType.TEXT)}) {Icon(Icons.Outlined.PostAdd,"文本")}
+                            IconButton({if(newBlank && blocks.isNotEmpty()) introduceBody=true else append(BlockType.TEXT)}) {Icon(Icons.Outlined.PostAdd,"文本")}
                             IconButton({append(BlockType.IMAGE)}) {Icon(Icons.Outlined.Image,"图片与胶带")}
                             if(typing) IconButton({keyboard?.hide();board=true}) {Icon(Icons.Outlined.Draw,"手写插入")}
                             if(tablet && typing) IconButton({paste=true}) {Icon(Icons.Outlined.ContentPaste,"粘贴图片")}
                             if(tablet || !typing) IconButton({append(BlockType.DIVIDER)}) {Icon(Icons.Outlined.HorizontalRule,"分隔线")}
-                            if (typing) {
+                            if (typing && tablet) {
                                 IconButton({append(BlockType.FLIP)}) {Icon(Icons.Outlined.SwapHoriz,"翻面问答")}
                             }
                             if (tablet && typing) {
@@ -248,12 +287,16 @@ fun CardEditorScreen(
                         title = it
                         card?.let { c -> vm.updateCard(c.copy(title = it)) }
                     },
-                    placeholder = { Text("卡片标题") },
+                    enabled=card!=null,
+                    singleLine=true,
+                    keyboardOptions=KeyboardOptions(imeAction=ImeAction.Next),
+                    keyboardActions=KeyboardActions(onNext={introduceBody=true}),
+                    placeholder = { if(!creating) Text("卡片标题") },
                     textStyle = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.onSurface.copy(alpha=.045f),androidx.compose.foundation.shape.RoundedCornerShape(14.dp)),
+                    modifier = Modifier.fillMaxWidth().focusRequester(titleFocus).background(MaterialTheme.colorScheme.onSurface.copy(alpha=.045f),androidx.compose.foundation.shape.RoundedCornerShape(14.dp)),
                 )
 
-                if (tags.isNotEmpty()) {
+                if (tags.isNotEmpty() && !newBlank) {
                     var choosing by remember { mutableStateOf(false) }
                     androidx.compose.foundation.layout.Box {
                         TextButton({ choosing = true }) { Text("标签 · " + tree.path(card?.tagId).ifBlank { "未分类" }) }
@@ -271,7 +314,7 @@ fun CardEditorScreen(
 
                 Spacer(Modifier.height(8.dp))
 
-                blocks.forEach { block -> androidx.compose.runtime.key(block.id) {
+                if(!newBlank || introduceBody || bodyShown) blocks.forEach { block -> androidx.compose.runtime.key(block.id) {
                     androidx.compose.material3.Surface(
                         shape=androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
                         color=MaterialTheme.colorScheme.onSurface.copy(alpha=.045f)) {
@@ -410,7 +453,7 @@ private fun TextBlockEditor(
             selected.forEach { onAddCloze(it.first, it.last + 1) }
             lastSelection = null
         }
-        if (value.text.isNotBlank() && !preview && block.type == BlockType.TEXT) {
+        if (lastSelection!=null && !preview && block.type == BlockType.TEXT) {
             TextButton({ wordSheet = true }) { Text("批量选词挖空") }
         }
         if (clozes.isNotEmpty()) {
@@ -475,7 +518,7 @@ private fun TextBlockEditor(
             },
             placeholder = {
                 Text(
-                    if (block.type == BlockType.MATH) "例如 \\frac{a}{b}" else if (block.type == BlockType.CODE) "输入代码" else "输入内容，选中文字可排版或挖空",
+                    if (block.type == BlockType.MATH) "例如 \\frac{a}{b}" else if (block.type == BlockType.CODE) "输入代码" else "正文",
                     style = MaterialTheme.typography.bodyMedium,
                 )
             },
@@ -483,7 +526,7 @@ private fun TextBlockEditor(
                 fontFamily = if (monospace) androidx.compose.ui.text.font.FontFamily.Monospace
                 else androidx.compose.ui.text.font.FontFamily.Default,
             ),
-            minLines = 3,
+            minLines = 1,
             modifier = Modifier.fillMaxWidth().onFocusChanged {
                 if (!it.isFocused && actions.value?.id == block.id) {
                     lastSelection = null
@@ -491,7 +534,7 @@ private fun TextBlockEditor(
             },
         )
 
-        Row(
+        if(value.text.isNotBlank() || block.type!=BlockType.TEXT) Row(
             Modifier.fillMaxWidth().padding(top = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

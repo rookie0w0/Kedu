@@ -95,9 +95,8 @@ private fun Root() {
                 close = { preview = null })
         } ?: Unit
         is Overlay.Editor -> {
-            androidx.activity.compose.BackHandler { overlay = Overlay.Home }
             Surface(Modifier.fillMaxSize()) {
-                CardEditorScreen(vm, o.cardId) { overlay = Overlay.Home }
+                CardEditorScreen(vm, o.cardId, creating=true) { overlay = Overlay.Home }
             }
         }
 
