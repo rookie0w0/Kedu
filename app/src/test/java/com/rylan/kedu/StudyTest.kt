@@ -169,4 +169,51 @@ class StudyTest {
         assertEquals(2,repo.history().first().size)
         assertEquals(1,repo.daily().first().single().times)
     }
+
+    @Test fun migrationAddsOnePracticeGuideAndKeepsOldSchedules() = database { db,repo ->
+        val old=db.planDao().insert(Plan(name="标准曲线", isTemplate=true,isDefault=true))
+        val id=repo.createCard("旧卡",null,old)
+        val before=repo.getCard(id)
+        KeduDatabase.MIGRATION_5_6.migrate(db.openHelper.writableDatabase)
+        assertEquals(before,repo.getCard(id))
+        assertEquals(MEMORY_NAME,db.planDao().getDefault()!!.name)
+        val guide=repo.allCardsOnce().single {it.title==GUIDE_TITLE}
+        assertNull(guide.planId)
+        assertNull(guide.nextReviewAt)
+        val detail=repo.loadDetail(guide.id)!!
+        val hole=detail.clozes.single()
+        assertEquals("100 ℃",detail.blocks.single {it.id==hole.blockId}.content.substring(hole.startIndex,hole.endIndex))
+        assertTrue(detail.blocks.any {it.type==BlockType.FLIP})
+        assertTrue(repo.observeDueCards(Long.MAX_VALUE).first().none {it.id==guide.id})
+    }
+
+    @Test fun memoryPlanFinishesAfterFourteenSuccesses() = database { db,repo ->
+        KeduDatabase.MIGRATION_5_6.migrate(db.openHelper.writableDatabase)
+        val plan=db.planDao().getDefault()!!
+        assertEquals(listOf(0,30,720,1440,2880,4320,7200,11520),plan.steps.take(8))
+        val id=repo.createCard("新卡",null,null)
+        val first=repo.getCard(id)!!
+        assertEquals(first.createdAt,first.nextReviewAt)
+        fun delays(c:Card)=listOf(Rating.GOOD,Rating.HARD,Rating.AGAIN).map {Scheduler.schedule(c,plan,it).intervalMinutes}
+        assertEquals(listOf(30,18,9),delays(first))
+        assertEquals(listOf(43200,25920,12960),delays(first.copy(currentStage=9)))
+        repeat(14) { i ->
+            val card=repo.getCard(id)!!
+            assertFalse(card.completed)
+            val due=card.nextReviewAt!!
+            val result=Scheduler.schedule(card,plan,Rating.GOOD,due)
+            if(i<13) assertEquals(due+plan.steps[i+1]*60000L,result.nextReviewAt)
+            repo.recordReview(id,result.nextStage,result.nextReviewAt,"GOOD")
+        }
+        assertTrue(repo.getCard(id)!!.completed)
+        assertNull(repo.getCard(id)!!.nextReviewAt)
+        assertTrue(repo.observeDueCards(Long.MAX_VALUE).first().isEmpty())
+    }
+
+    @Test fun customDefaultSurvivesGuideUpgrade() = database { db,repo ->
+        val custom=repo.createPlan("英语","30m,1")
+        repo.setDefaultPlan(custom)
+        KeduDatabase.MIGRATION_5_6.migrate(db.openHelper.writableDatabase)
+        assertEquals(custom,db.planDao().getDefault()!!.id)
+    }
 }
